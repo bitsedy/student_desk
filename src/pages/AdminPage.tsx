@@ -1,0 +1,1204 @@
+import React, { useEffect, useState } from "react";
+import {
+  Award,
+  Check,
+  FolderPlus,
+  KeyRound,
+  Link2,
+  Lock,
+  Plus,
+  Server,
+  Trash2,
+  Upload,
+  UserRound,
+} from "lucide-react";
+import type {
+  AccentKey,
+  CatalogData,
+  LeaderBranding,
+  ResourceCategory,
+} from "../../shared/types";
+import { useApp } from "../context/AppContext";
+import {
+  loadSessionPasskey,
+  saveSessionPasskey,
+} from "../lib/storage";
+import {
+  LeaderAttributionCard,
+  LeaderInitiativePill,
+} from "../components/common/LeaderBrandingView";
+
+interface VerifyStatus {
+  usingDefaultPasskey: boolean;
+  driveApiConfigured: boolean;
+  vapidConfigured: boolean;
+}
+
+const ACCENTS: Array<{ key: AccentKey; label: string; swatch: string }> = [
+  { key: "teal", label: "Academic Teal", swatch: "#0F766E" },
+  { key: "navy", label: "Royal Navy", swatch: "#1D4ED8" },
+  { key: "emerald", label: "Civic Emerald", swatch: "#047857" },
+  { key: "amber", label: "Warm Gold", swatch: "#B45309" },
+  { key: "crimson", label: "Heritage Crimson", swatch: "#BE123C" },
+];
+
+export function AdminPage() {
+  const { catalog, branding, setCatalogDirect, setBrandingDirect } = useApp();
+
+  const [passkey, setPasskey] = useState(() => loadSessionPasskey());
+  const [passInput, setPassInput] = useState("");
+  const [unlocked, setUnlocked] = useState(false);
+  const [status, setStatus] = useState<VerifyStatus | null>(null);
+  const [authError, setAuthError] = useState<string | null>(null);
+
+  const [tab, setTab] = useState<
+    "courses" | "materials" | "branding" | "system"
+  >("materials");
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  // Course state
+  const [courseCode, setCourseCode] = useState("");
+  const [courseTitle, setCourseTitle] = useState("");
+  const [courseDept, setCourseDept] = useState("");
+  const [courseLevel, setCourseLevel] = useState("200 Level");
+  const [courseDesc, setCourseDesc] = useState("");
+  const [courseDriveUrl, setCourseDriveUrl] = useState("");
+
+  // Drive folder attach/import state
+  const [importCourseId, setImportCourseId] = useState(
+    catalog.courses[0]?.id || ""
+  );
+  const [importFolderUrl, setImportFolderUrl] = useState("");
+  const [importDefaultCat, setImportDefaultCat] =
+    useState<ResourceCategory>("handout");
+
+  // Resource upload / link state
+  const [resCourseId, setResCourseId] = useState(catalog.courses[0]?.id || "");
+  const [resTitle, setResTitle] = useState("");
+  const [resCategory, setResCategory] =
+    useState<ResourceCategory>("past_exam");
+  const [resYear, setResYear] = useState("2025");
+  const [resDesc, setResDesc] = useState("");
+  const [resLinkUrl, setResLinkUrl] = useState("");
+  const [bulkLinksText, setBulkLinksText] = useState("");
+  const [filterCourseId, setFilterCourseId] = useState("ALL");
+
+  // Branding draft
+  const [brandDraft, setBrandDraft] = useState<LeaderBranding>(branding);
+
+  useEffect(() => {
+    setBrandDraft(branding);
+  }, [branding]);
+
+  useEffect(() => {
+    if (catalog.courses.length > 0 && !resCourseId) {
+      setResCourseId(catalog.courses[0].id);
+      setImportCourseId(catalog.courses[0].id);
+    }
+  }, [catalog.courses, resCourseId]);
+
+  const verifyKey = async (keyToVerify: string) => {
+    setBusy(true);
+    setAuthError(null);
+    try {
+      const res = await fetch("/api/admin/verify", {
+        method: "POST",
+        headers: { "x-admin-passkey": keyToVerify },
+      });
+      if (!res.ok) {
+        setAuthError("Invalid admin passkey.");
+        setUnlocked(false);
+        saveSessionPasskey("");
+        return;
+      }
+      const data = (await res.json()) as VerifyStatus;
+      setPasskey(keyToVerify);
+      saveSessionPasskey(keyToVerify);
+      setStatus(data);
+      setUnlocked(true);
+    } catch {
+      setAuthError("Could not reach admin verification endpoint.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  useEffect(() => {
+    if (passkey && !unlocked) {
+      void verifyKey(passkey);
+    }
+  }, [passkey, unlocked]);
+
+  const adminHeaders = {
+    "Content-Type": "application/json",
+    "x-admin-passkey": passkey,
+  };
+
+  const handleCreateCourse = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setFeedback(null);
+    try {
+      const res = await fetch("/api/admin/courses", {
+        method: "POST",
+        headers: adminHeaders,
+        body: JSON.stringify({
+          code: courseCode,
+          title: courseTitle,
+          department: courseDept || "General",
+          level: courseLevel,
+          description: courseDesc,
+          driveFolderUrl: courseDriveUrl,
+        }),
+      });
+      const data = (await res.json()) as {
+        error?: string;
+        course?: { id: string };
+        catalog?: CatalogData;
+      };
+      if (!res.ok) {
+        setFeedback(data.error || "Failed to save course.");
+        return;
+      }
+      if (data.catalog) setCatalogDirect(data.catalog);
+      if (data.course?.id) setResCourseId(data.course.id);
+      setCourseCode("");
+      setCourseTitle("");
+      setCourseDept("");
+      setCourseDesc("");
+      setCourseDriveUrl("");
+      setFeedback("Course saved successfully.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDeleteCourse = async (id: string) => {
+    setBusy(true);
+    try {
+      const res = await fetch(
+        `/api/admin/courses?id=${encodeURIComponent(id)}`,
+        {
+          method: "DELETE",
+          headers: { "x-admin-passkey": passkey },
+        }
+      );
+      const data = (await res.json()) as { catalog?: CatalogData };
+      if (res.ok && data.catalog) {
+        setCatalogDirect(data.catalog);
+        setFeedback("Course removed.");
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleImportDriveFolder = async () => {
+    setBusy(true);
+    setFeedback(null);
+    try {
+      const res = await fetch("/api/admin/import-drive", {
+        method: "POST",
+        headers: adminHeaders,
+        body: JSON.stringify({
+          courseId: importCourseId,
+          folderUrl: importFolderUrl,
+          defaultCategory: importDefaultCat,
+        }),
+      });
+      const data = (await res.json()) as {
+        error?: string;
+        message?: string;
+        catalog?: CatalogData;
+      };
+      if (!res.ok) {
+        setFeedback(data.error || "Drive folder attach failed.");
+        return;
+      }
+      if (data.catalog) setCatalogDirect(data.catalog);
+      setImportFolderUrl("");
+      setFeedback(data.message || "Google Drive folder attached.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const fileToBase64 = (file: File): Promise<string> =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const res = String(reader.result || "");
+        const idx = res.indexOf(",");
+        resolve(idx >= 0 ? res.slice(idx + 1) : res);
+      };
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(file);
+    });
+
+  const uploadAdminFile = async (
+    file: File,
+    purpose: "resource" | "branding_portrait" | "branding_emblem"
+  ) => {
+    const dataBase64 = await fileToBase64(file);
+    const uploadRes = await fetch("/api/admin/upload", {
+      method: "POST",
+      headers: adminHeaders,
+      body: JSON.stringify({
+        fileName: file.name,
+        mimeType: file.type,
+        purpose,
+        dataBase64,
+      }),
+    });
+    return {
+      ok: uploadRes.ok,
+      data: (await uploadRes.json()) as {
+        error?: string;
+        blobKey?: string;
+        url?: string;
+        fileName?: string;
+        mimeType?: string;
+        fileSize?: number;
+      },
+    };
+  };
+
+  const handleDirectFileUpload = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setBusy(true);
+    setFeedback(null);
+    try {
+      const { ok, data: uploadData } = await uploadAdminFile(file, "resource");
+      if (!ok || !uploadData.blobKey) {
+        setFeedback(uploadData.error || "Upload failed.");
+        return;
+      }
+
+      const saveRes = await fetch("/api/admin/resources", {
+        method: "POST",
+        headers: adminHeaders,
+        body: JSON.stringify({
+          courseId: resCourseId,
+          title:
+            resTitle.trim() ||
+            file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " "),
+          category: resCategory,
+          yearOrTerm: resYear,
+          description: resDesc,
+          source: "blob_upload",
+          blobKey: uploadData.blobKey,
+          fileName: uploadData.fileName,
+          mimeType: uploadData.mimeType,
+          fileSize: uploadData.fileSize,
+        }),
+      });
+      const saveData = (await saveRes.json()) as {
+        error?: string;
+        catalog?: CatalogData;
+      };
+      if (!saveRes.ok) {
+        setFeedback(saveData.error || "Could not attach uploaded file.");
+        return;
+      }
+      if (saveData.catalog) setCatalogDirect(saveData.catalog);
+      setResTitle("");
+      setResDesc("");
+      setFeedback(`Uploaded "${file.name}" directly to Student Guide Desk.`);
+    } finally {
+      e.target.value = "";
+      setBusy(false);
+    }
+  };
+
+  const handleAddDriveOrLink = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!resLinkUrl.trim()) return;
+    setBusy(true);
+    setFeedback(null);
+    try {
+      const res = await fetch("/api/admin/resources", {
+        method: "POST",
+        headers: adminHeaders,
+        body: JSON.stringify({
+          courseId: resCourseId,
+          title: resTitle.trim() || "Course Material",
+          category: resCategory,
+          yearOrTerm: resYear,
+          description: resDesc,
+          rawUrl: resLinkUrl.trim(),
+        }),
+      });
+      const data = (await res.json()) as {
+        error?: string;
+        catalog?: CatalogData;
+      };
+      if (!res.ok) {
+        setFeedback(data.error || "Could not add link.");
+        return;
+      }
+      if (data.catalog) setCatalogDirect(data.catalog);
+      setResTitle("");
+      setResLinkUrl("");
+      setResDesc("");
+      setFeedback("Resource link saved.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleBulkAddLinks = async () => {
+    const lines = bulkLinksText
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    if (lines.length === 0) return;
+
+    setBusy(true);
+    setFeedback(null);
+    let added = 0;
+    try {
+      let latestCatalog = catalog;
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        const parts = line.split("|").map((p) => p.trim());
+        const title =
+          parts.length >= 2 ? parts[0] : `Drive Resource ${i + 1}`;
+        const rawUrl = parts.length >= 2 ? parts[1] : parts[0];
+
+        const res = await fetch("/api/admin/resources", {
+          method: "POST",
+          headers: adminHeaders,
+          body: JSON.stringify({
+            courseId: resCourseId,
+            title,
+            category: resCategory,
+            yearOrTerm: resYear,
+            rawUrl,
+          }),
+        });
+        if (res.ok) {
+          const data = (await res.json()) as { catalog?: CatalogData };
+          if (data.catalog) latestCatalog = data.catalog;
+          added += 1;
+        }
+      }
+      setCatalogDirect(latestCatalog);
+      setBulkLinksText("");
+      setFeedback(`Added ${added} Google Drive resource(s).`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDeleteResource = async (id: string) => {
+    setBusy(true);
+    try {
+      const res = await fetch(
+        `/api/admin/resources?id=${encodeURIComponent(id)}`,
+        {
+          method: "DELETE",
+          headers: { "x-admin-passkey": passkey },
+        }
+      );
+      const data = (await res.json()) as { catalog?: CatalogData };
+      if (res.ok && data.catalog) {
+        setCatalogDirect(data.catalog);
+        setFeedback("Resource deleted.");
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleBrandingImageUpload = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+    purpose: "branding_portrait" | "branding_emblem"
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setBusy(true);
+    setFeedback(null);
+    try {
+      const { ok, data } = await uploadAdminFile(file, purpose);
+      if (!ok || !data.url) {
+        setFeedback(data.error || "Image upload failed.");
+        return;
+      }
+      setBrandDraft((prev) => ({
+        ...prev,
+        [purpose === "branding_portrait" ? "portraitUrl" : "emblemUrl"]:
+          data.url!,
+      }));
+      setFeedback("Image uploaded. Click Save Leader Branding to publish.");
+    } finally {
+      e.target.value = "";
+      setBusy(false);
+    }
+  };
+
+  const handleSaveBranding = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setFeedback(null);
+    try {
+      const res = await fetch("/api/admin/branding", {
+        method: "POST",
+        headers: adminHeaders,
+        body: JSON.stringify(brandDraft),
+      });
+      const data = (await res.json()) as { branding?: LeaderBranding };
+      if (res.ok && data.branding) {
+        setBrandingDirect(data.branding);
+        setFeedback("Leader branding published across the app.");
+      } else {
+        setFeedback("Could not update branding.");
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!unlocked) {
+    return (
+      <div className="mx-auto max-w-md rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6">
+        <div className="flex items-center gap-3">
+          <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent-soft-text)]">
+            <Lock className="h-5 w-5" />
+          </span>
+          <div>
+            <h1 className="text-xl font-extrabold text-[var(--text)]">
+              Admin Desk
+            </h1>
+            <p className="text-xs text-[var(--muted)]">
+              Students never sign in. Only admins unlock this desk to upload files or update branding.
+            </p>
+          </div>
+        </div>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void verifyKey(passInput);
+          }}
+          className="mt-5 space-y-3"
+        >
+          <label
+            htmlFor="admin-passkey"
+            className="block text-xs font-semibold text-[var(--muted)]"
+          >
+            Admin Passkey
+          </label>
+          <input
+            id="admin-passkey"
+            type="password"
+            value={passInput}
+            onChange={(e) => setPassInput(e.target.value)}
+            placeholder="Enter admin passkey..."
+            className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm text-[var(--text)]"
+          />
+          {authError && (
+            <p className="text-xs font-semibold text-rose-600">{authError}</p>
+          )}
+          <button
+            type="submit"
+            disabled={busy || !passInput.trim()}
+            className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--accent-fg)] disabled:opacity-50"
+          >
+            <KeyRound className="h-4 w-4" />
+            Unlock Admin Desk
+          </button>
+        </form>
+
+        <p className="mt-4 text-xs text-[var(--muted)]">
+          Local starter passkey when <code>ADMIN_PASSKEY</code> env var is unset:{" "}
+          <code>student-desk-admin</code>
+        </p>
+      </div>
+    );
+  }
+
+  const filteredResources =
+    filterCourseId === "ALL"
+      ? catalog.resources
+      : catalog.resources.filter((r) => r.courseId === filterCourseId);
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-extrabold text-[var(--text)]">
+            Admin Desk
+          </h1>
+          <p className="mt-0.5 text-sm text-[var(--muted)]">
+            Upload scripts & handouts directly, link Google Drive, and configure leader branding.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            saveSessionPasskey("");
+            setPasskey("");
+            setUnlocked(false);
+          }}
+          className="min-h-[38px] rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--muted)]"
+        >
+          Lock Admin
+        </button>
+      </div>
+
+      {status?.usingDefaultPasskey && (
+        <div className="rounded-2xl border border-[var(--border)] bg-[var(--highlight-soft)] p-3.5 text-xs text-[var(--text)]">
+          <strong>Security reminder:</strong> Set a custom{" "}
+          <code>ADMIN_PASSKEY</code> environment variable in Netlify before sharing this site publicly.
+        </div>
+      )}
+
+      {feedback && (
+        <div className="rounded-2xl border border-[var(--accent)] bg-[var(--accent-soft)] px-4 py-3 text-xs font-semibold text-[var(--accent-soft-text)]">
+          {feedback}
+        </div>
+      )}
+
+      {/* Clean Admin Tabs */}
+      <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-1 sm:grid-cols-4">
+        {[
+          { key: "materials", label: "Upload & Files" },
+          { key: "courses", label: "Courses & Drive" },
+          { key: "branding", label: "Leader Branding" },
+          { key: "system", label: "System Status" },
+        ].map((t) => (
+          <button
+            key={t.key}
+            type="button"
+            onClick={() => setTab(t.key as typeof tab)}
+            className={`min-h-[40px] rounded-xl text-xs font-semibold ${
+              tab === t.key
+                ? "bg-[var(--surface)] text-[var(--text)] shadow-xs"
+                : "text-[var(--muted)]"
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {/* TAB 1: UPLOAD & RESOURCES */}
+      {tab === "materials" && (
+        <div className="space-y-5">
+          {/* Upload Direct + Single Link */}
+          <section className="space-y-4 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5">
+            <h2 className="text-base font-bold text-[var(--text)]">
+              Add Script, Past Question, Handout, or PPT
+            </h2>
+
+            <div className="grid gap-3 sm:grid-cols-3">
+              <select
+                value={resCourseId}
+                onChange={(e) => setResCourseId(e.target.value)}
+                className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5 text-xs font-semibold text-[var(--text)]"
+              >
+                {catalog.courses.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.code} — {c.title}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={resCategory}
+                onChange={(e) =>
+                  setResCategory(e.target.value as ResourceCategory)
+                }
+                className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5 text-xs font-semibold text-[var(--text)]"
+              >
+                <option value="past_quiz">Past Quiz</option>
+                <option value="past_test">Past Test / CA</option>
+                <option value="past_exam">Past Exam</option>
+                <option value="handout">Course Handout</option>
+                <option value="ppt">PowerPoint / Slides</option>
+                <option value="project">Project Presentation</option>
+              </select>
+
+              <input
+                type="text"
+                value={resYear}
+                onChange={(e) => setResYear(e.target.value)}
+                placeholder="Year / Term (e.g. 2025)"
+                className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5 text-xs text-[var(--text)]"
+              />
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <input
+                type="text"
+                value={resTitle}
+                onChange={(e) => setResTitle(e.target.value)}
+                placeholder="Title (optional for direct file upload)"
+                className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5 text-xs text-[var(--text)]"
+              />
+              <input
+                type="text"
+                value={resDesc}
+                onChange={(e) => setResDesc(e.target.value)}
+                placeholder="Short description..."
+                className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5 text-xs text-[var(--text)]"
+              />
+            </div>
+
+            {/* Direct Upload Zone */}
+            <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-[var(--border)] bg-[var(--surface-2)] p-5 text-center hover:border-[var(--accent)]">
+              <Upload className="h-6 w-6 text-[var(--accent)]" />
+              <span className="text-xs font-bold text-[var(--text)]">
+                Direct Upload File Into Site (PDF, PPT, PPTX, DOC, DOCX, TXT, Image — max 4 MB)
+              </span>
+              <span className="text-[11px] text-[var(--muted)]">
+                Stored in Netlify Blobs for immediate student access & offline pinning
+              </span>
+              <input
+                type="file"
+                disabled={busy}
+                onChange={(e) => void handleDirectFileUpload(e)}
+                accept=".pdf,.ppt,.pptx,.doc,.docx,.txt,.md,.csv,.png,.jpg,.jpeg,.webp"
+                className="hidden"
+              />
+            </label>
+
+            {/* Google Drive / Link Attach */}
+            <form
+              onSubmit={(e) => void handleAddDriveOrLink(e)}
+              className="flex flex-col gap-2.5 border-t border-[var(--border)] pt-4 sm:flex-row"
+            >
+              <input
+                type="url"
+                value={resLinkUrl}
+                onChange={(e) => setResLinkUrl(e.target.value)}
+                placeholder="Or paste Google Drive file / Slides / Docs link..."
+                className="flex-1 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5 text-xs text-[var(--text)]"
+              />
+              <button
+                type="submit"
+                disabled={busy || !resLinkUrl.trim()}
+                className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--accent-fg)] disabled:opacity-50"
+              >
+                <Link2 className="h-4 w-4" />
+                Save Drive Link
+              </button>
+            </form>
+
+            {/* Bulk Paste */}
+            <details className="border-t border-[var(--border)] pt-3">
+              <summary className="cursor-pointer text-xs font-semibold text-[var(--accent)]">
+                Bulk Paste Multiple Google Drive Links
+              </summary>
+              <div className="mt-3 space-y-2.5">
+                <textarea
+                  rows={4}
+                  value={bulkLinksText}
+                  onChange={(e) => setBulkLinksText(e.target.value)}
+                  placeholder={`One per line. Optional title:\nCSC 201 2024 Exam | https://drive.google.com/file/d/...\nWeek 3 Slides | https://docs.google.com/presentation/d/...`}
+                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-3 text-xs text-[var(--text)]"
+                />
+                <button
+                  type="button"
+                  disabled={busy || !bulkLinksText.trim()}
+                  onClick={() => void handleBulkAddLinks()}
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-4 text-xs font-semibold text-[var(--text)]"
+                >
+                  <Plus className="h-4 w-4" /> Import Links
+                </button>
+              </div>
+            </details>
+          </section>
+
+          {/* Existing Resources List */}
+          <section className="space-y-3 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-bold text-[var(--text)]">
+                Published Resources ({filteredResources.length})
+              </h3>
+              <select
+                value={filterCourseId}
+                onChange={(e) => setFilterCourseId(e.target.value)}
+                className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-1.5 text-xs font-semibold text-[var(--text)]"
+              >
+                <option value="ALL">All Courses</option>
+                {catalog.courses.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.code}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="space-y-2">
+              {filteredResources.map((r) => {
+                const c = catalog.courses.find((x) => x.id === r.courseId);
+                return (
+                  <div
+                    key={r.id}
+                    className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3.5 py-2.5"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-bold text-[var(--text)]">
+                        {r.title}
+                      </p>
+                      <p className="text-[11px] text-[var(--muted)]">
+                        {c?.code || "Course"} · {r.category} · {r.source}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void handleDeleteResource(r.id)}
+                      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[var(--muted)] hover:text-rose-600"
+                      aria-label="Delete resource"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        </div>
+      )}
+
+      {/* TAB 2: COURSES & GOOGLE DRIVE FOLDER */}
+      {tab === "courses" && (
+        <div className="space-y-5">
+          {/* Attach / Index Google Drive Folder */}
+          <section className="space-y-3 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5">
+            <h2 className="text-base font-bold text-[var(--text)]">
+              Connect Public Google Drive Folder to a Course
+            </h2>
+            <p className="text-xs text-[var(--muted)]">
+              Share your Drive folder with <strong>Anyone with the link can view</strong> and paste its URL below.
+            </p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <select
+                value={importCourseId}
+                onChange={(e) => setImportCourseId(e.target.value)}
+                className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5 text-xs font-semibold text-[var(--text)]"
+              >
+                {catalog.courses.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.code} — {c.title}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={importDefaultCat}
+                onChange={(e) =>
+                  setImportDefaultCat(e.target.value as ResourceCategory)
+                }
+                className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5 text-xs font-semibold text-[var(--text)]"
+              >
+                <option value="handout">Default: Handout</option>
+                <option value="past_exam">Default: Past Exam</option>
+                <option value="ppt">Default: PPT Slides</option>
+              </select>
+            </div>
+            <div className="flex flex-col gap-2.5 sm:flex-row">
+              <input
+                type="url"
+                value={importFolderUrl}
+                onChange={(e) => setImportFolderUrl(e.target.value)}
+                placeholder="https://drive.google.com/drive/folders/..."
+                className="flex-1 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5 text-xs text-[var(--text)]"
+              />
+              <button
+                type="button"
+                disabled={busy || !importFolderUrl.trim()}
+                onClick={() => void handleImportDriveFolder()}
+                className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--accent-fg)] disabled:opacity-50"
+              >
+                <FolderPlus className="h-4 w-4" />
+                Attach / Index Folder
+              </button>
+            </div>
+          </section>
+
+          {/* Add Course */}
+          <form
+            onSubmit={(e) => void handleCreateCourse(e)}
+            className="space-y-3 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5"
+          >
+            <h2 className="text-base font-bold text-[var(--text)]">
+              Create New Course
+            </h2>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <input
+                required
+                type="text"
+                value={courseCode}
+                onChange={(e) => setCourseCode(e.target.value)}
+                placeholder="Course Code (e.g. CSC 301)"
+                className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5 text-xs text-[var(--text)]"
+              />
+              <input
+                required
+                type="text"
+                value={courseTitle}
+                onChange={(e) => setCourseTitle(e.target.value)}
+                placeholder="Course Title"
+                className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5 text-xs text-[var(--text)]"
+              />
+              <input
+                type="text"
+                value={courseDept}
+                onChange={(e) => setCourseDept(e.target.value)}
+                placeholder="Department"
+                className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5 text-xs text-[var(--text)]"
+              />
+              <input
+                type="text"
+                value={courseLevel}
+                onChange={(e) => setCourseLevel(e.target.value)}
+                placeholder="Level (e.g. 300 Level)"
+                className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5 text-xs text-[var(--text)]"
+              />
+            </div>
+            <input
+              type="url"
+              value={courseDriveUrl}
+              onChange={(e) => setCourseDriveUrl(e.target.value)}
+              placeholder="Optional Google Drive Folder URL..."
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5 text-xs text-[var(--text)]"
+            />
+            <input
+              type="text"
+              value={courseDesc}
+              onChange={(e) => setCourseDesc(e.target.value)}
+              placeholder="Brief course summary..."
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5 text-xs text-[var(--text)]"
+            />
+            <button
+              type="submit"
+              disabled={busy}
+              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--accent-fg)]"
+            >
+              <Plus className="h-4 w-4" /> Save Course
+            </button>
+          </form>
+
+          {/* Existing Courses */}
+          <section className="space-y-2 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5">
+            <h3 className="text-sm font-bold text-[var(--text)]">
+              Courses ({catalog.courses.length})
+            </h3>
+            {catalog.courses.map((c) => (
+              <div
+                key={c.id}
+                className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3.5 py-2.5"
+              >
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-bold text-[var(--text)]">
+                    {c.code} — {c.title}
+                  </p>
+                  <p className="text-[11px] text-[var(--muted)]">
+                    {c.department} · {c.level}
+                    {c.driveFolderUrl ? " · Drive attached" : ""}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void handleDeleteCourse(c.id)}
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[var(--muted)] hover:text-rose-600"
+                  aria-label={`Delete ${c.code}`}
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
+            ))}
+          </section>
+        </div>
+      )}
+
+      {/* TAB 3: POLITICAL LEADER / INITIATIVE BRANDING */}
+      {tab === "branding" && (
+        <div className="space-y-5">
+          <form
+            onSubmit={(e) => void handleSaveBranding(e)}
+            className="space-y-4 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-base font-bold text-[var(--text)]">
+                  Leader & Initiative Branding
+                </h2>
+                <p className="text-xs text-[var(--muted)]">
+                  Keep the Student Guide Desk app identity distinct while clearly displaying his photo and personal emblem as the initiative behind it.
+                </p>
+              </div>
+              <label className="inline-flex items-center gap-2 text-xs font-semibold text-[var(--text)]">
+                <input
+                  type="checkbox"
+                  checked={brandDraft.enabled}
+                  onChange={(e) =>
+                    setBrandDraft((p) => ({ ...p, enabled: e.target.checked }))
+                  }
+                  className="h-4 w-4 accent-[var(--accent)]"
+                />
+                Show Attribution
+              </label>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="block text-xs font-semibold text-[var(--muted)]">
+                  Attribution Label
+                </label>
+                <input
+                  type="text"
+                  value={brandDraft.attributionLabel}
+                  onChange={(e) =>
+                    setBrandDraft((p) => ({
+                      ...p,
+                      attributionLabel: e.target.value,
+                    }))
+                  }
+                  placeholder="An Initiative of"
+                  className="mt-1 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5 text-xs text-[var(--text)]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[var(--muted)]">
+                  Leader Name
+                </label>
+                <input
+                  type="text"
+                  value={brandDraft.leaderName}
+                  onChange={(e) =>
+                    setBrandDraft((p) => ({ ...p, leaderName: e.target.value }))
+                  }
+                  placeholder="Hon. [Full Name]"
+                  className="mt-1 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5 text-xs text-[var(--text)]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[var(--muted)]">
+                  Title / Initiative Subtitle
+                </label>
+                <input
+                  type="text"
+                  value={brandDraft.leaderRole}
+                  onChange={(e) =>
+                    setBrandDraft((p) => ({ ...p, leaderRole: e.target.value }))
+                  }
+                  placeholder="Student Academic Support Initiative"
+                  className="mt-1 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5 text-xs text-[var(--text)]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[var(--muted)]">
+                  App Name (Website Identity)
+                </label>
+                <input
+                  type="text"
+                  value={brandDraft.appName}
+                  onChange={(e) =>
+                    setBrandDraft((p) => ({ ...p, appName: e.target.value }))
+                  }
+                  className="mt-1 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5 text-xs text-[var(--text)]"
+                />
+              </div>
+            </div>
+
+            {/* Portrait & Personal Emblem Uploads */}
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-4 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--text)]">
+                    <UserRound className="h-4 w-4 text-[var(--accent)]" />
+                    Leader Portrait Photo
+                  </span>
+                  <label className="cursor-pointer rounded-lg bg-[var(--surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--accent)] border border-[var(--border)]">
+                    Upload Photo
+                    <input
+                      type="file"
+                      accept=".png,.jpg,.jpeg,.webp,.svg"
+                      onChange={(e) =>
+                        void handleBrandingImageUpload(e, "branding_portrait")
+                      }
+                      className="hidden"
+                    />
+                  </label>
+                </div>
+                <input
+                  type="text"
+                  value={brandDraft.portraitUrl}
+                  onChange={(e) =>
+                    setBrandDraft((p) => ({
+                      ...p,
+                      portraitUrl: e.target.value,
+                    }))
+                  }
+                  placeholder="Or paste photo URL..."
+                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs text-[var(--text)]"
+                />
+              </div>
+
+              <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-4 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--text)]">
+                    <Award className="h-4 w-4 text-[var(--accent)]" />
+                    Leader Personal Emblem / Logo
+                  </span>
+                  <label className="cursor-pointer rounded-lg bg-[var(--surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--accent)] border border-[var(--border)]">
+                    Upload Emblem
+                    <input
+                      type="file"
+                      accept=".png,.jpg,.jpeg,.webp,.svg"
+                      onChange={(e) =>
+                        void handleBrandingImageUpload(e, "branding_emblem")
+                      }
+                      className="hidden"
+                    />
+                  </label>
+                </div>
+                <input
+                  type="text"
+                  value={brandDraft.emblemUrl}
+                  onChange={(e) =>
+                    setBrandDraft((p) => ({ ...p, emblemUrl: e.target.value }))
+                  }
+                  placeholder="Or paste emblem URL..."
+                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs text-[var(--text)]"
+                />
+              </div>
+            </div>
+
+            {/* Accent Color Presets */}
+            <div>
+              <p className="text-xs font-semibold text-[var(--muted)]">
+                Theme Accent Color
+              </p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {ACCENTS.map((a) => (
+                  <button
+                    key={a.key}
+                    type="button"
+                    onClick={() =>
+                      setBrandDraft((p) => ({ ...p, accentKey: a.key }))
+                    }
+                    className={`inline-flex min-h-[36px] items-center gap-2 rounded-xl border px-3 text-xs font-semibold ${
+                      brandDraft.accentKey === a.key
+                        ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-soft-text)]"
+                        : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--text)]"
+                    }`}
+                  >
+                    <span
+                      className="h-3.5 w-3.5 rounded-full"
+                      style={{ backgroundColor: a.swatch }}
+                    />
+                    {a.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Optional Note Toggle (Off by default) */}
+            <div className="border-t border-[var(--border)] pt-3">
+              <label className="inline-flex items-center gap-2 text-xs font-semibold text-[var(--text)]">
+                <input
+                  type="checkbox"
+                  checked={brandDraft.showNote}
+                  onChange={(e) =>
+                    setBrandDraft((p) => ({ ...p, showNote: e.target.checked }))
+                  }
+                  className="h-4 w-4 accent-[var(--accent)]"
+                />
+                Include optional short dedication note (off by default)
+              </label>
+              {brandDraft.showNote && (
+                <textarea
+                  rows={2}
+                  value={brandDraft.shortNote}
+                  onChange={(e) =>
+                    setBrandDraft((p) => ({ ...p, shortNote: e.target.value }))
+                  }
+                  placeholder="Brief initiative dedication..."
+                  className="mt-2 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-2.5 text-xs text-[var(--text)]"
+                />
+              )}
+            </div>
+
+            <button
+              type="submit"
+              disabled={busy}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[var(--accent)] px-5 text-sm font-semibold text-[var(--accent-fg)]"
+            >
+              <Check className="h-4 w-4" /> Save Leader Branding
+            </button>
+          </form>
+
+          {/* Live Preview */}
+          <div className="space-y-3 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5">
+            <p className="text-xs font-semibold text-[var(--muted)]">
+              Live Student View Preview
+            </p>
+            <div>
+              <LeaderInitiativePill branding={brandDraft} onClick={() => {}} />
+            </div>
+            <LeaderAttributionCard
+              branding={brandDraft}
+              onOpenModal={() => {}}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* TAB 4: SYSTEM STATUS */}
+      {tab === "system" && (
+        <section className="space-y-3 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5">
+          <div className="flex items-center gap-2.5">
+            <Server className="h-5 w-5 text-[var(--accent)]" />
+            <h2 className="text-base font-bold text-[var(--text)]">
+              Netlify Environment & Capabilities
+            </h2>
+          </div>
+
+          <div className="space-y-2 text-xs">
+            <div className="flex items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3.5 py-2.5">
+              <span>Admin Passkey (<code>ADMIN_PASSKEY</code>)</span>
+              <span className="font-semibold">
+                {status?.usingDefaultPasskey
+                  ? "Using dev default"
+                  : "Custom secret configured"}
+              </span>
+            </div>
+            <div className="flex items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3.5 py-2.5">
+              <span>Google Drive Auto-Indexing (<code>GOOGLE_DRIVE_API_KEY</code>)</span>
+              <span className="font-semibold">
+                {status?.driveApiConfigured
+                  ? "Active (1-click folder sync)"
+                  : "Optional (embed + direct links active)"}
+              </span>
+            </div>
+            <div className="flex items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3.5 py-2.5">
+              <span>Background Phone Push (<code>VAPID_PUBLIC_KEY</code> / <code>VAPID_PRIVATE_KEY</code>)</span>
+              <span className="font-semibold">
+                {status?.vapidConfigured
+                  ? "Configured"
+                  : "Pending VAPID env vars on Netlify"}
+              </span>
+            </div>
+          </div>
+
+          <p className="text-xs leading-relaxed text-[var(--muted)]">
+            Run <code>npx web-push generate-vapid-keys</code> locally and paste{" "}
+            <code>VAPID_PUBLIC_KEY</code>, <code>VAPID_PRIVATE_KEY</code>, and{" "}
+            <code>VAPID_SUBJECT</code> into Netlify Site Configuration → Environment Variables.
+          </p>
+        </section>
+      )}
+    </div>
+  );
+}

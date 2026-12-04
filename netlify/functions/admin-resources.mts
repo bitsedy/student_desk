@@ -1,0 +1,154 @@
+import crypto from "node:crypto";
+import type { Config } from "@netlify/functions";
+import { parseGoogleDriveUrl } from "../../shared/drive.ts";
+import type { ResourceCategory, ResourceItem } from "../../shared/types.ts";
+import {
+  getFilesStore,
+  readCatalog,
+  unauthorizedResponse,
+  verifyAdminPasskey,
+  writeCatalog,
+} from "./_lib/storage.ts";
+
+const VALID_CATEGORIES = new Set<ResourceCategory>([
+  "past_quiz",
+  "past_test",
+  "past_exam",
+  "handout",
+  "ppt",
+  "project",
+  "other",
+]);
+
+export default async (req: Request) => {
+  const auth = verifyAdminPasskey(req);
+  if (!auth.authorized) {
+    return unauthorizedResponse();
+  }
+
+  const catalog = await readCatalog();
+
+  if (req.method === "POST") {
+    const body = (await req.json()) as Partial<ResourceItem> & {
+      rawUrl?: string;
+    };
+
+    const courseId = (body.courseId || "").trim();
+    const title = (body.title || "").trim();
+    const category: ResourceCategory = VALID_CATEGORIES.has(
+      body.category as ResourceCategory
+    )
+      ? (body.category as ResourceCategory)
+      : "handout";
+
+    if (!courseId || !title) {
+      return Response.json(
+        { error: "Course and resource title are required." },
+        { status: 400 }
+      );
+    }
+
+    if (!catalog.courses.some((c) => c.id === courseId)) {
+      return Response.json(
+        { error: "Selected course does not exist." },
+        { status: 404 }
+      );
+    }
+
+    const linkInput = (body.driveUrl || body.rawUrl || body.previewUrl || "").trim();
+    const parsedDrive = linkInput ? parseGoogleDriveUrl(linkInput) : null;
+
+    let source = body.source || "external_link";
+    let driveUrl = body.driveUrl?.trim() || undefined;
+    let driveFileId = body.driveFileId?.trim() || undefined;
+    let previewUrl = body.previewUrl?.trim() || undefined;
+    let downloadUrl = body.downloadUrl?.trim() || undefined;
+
+    if (body.blobKey) {
+      source = "blob_upload";
+      previewUrl = `/api/files/${body.blobKey}`;
+      downloadUrl = `/api/files/${body.blobKey}?download=1`;
+    } else if (parsedDrive && parsedDrive.type === "file") {
+      source = "google_drive";
+      driveUrl = parsedDrive.openUrl;
+      driveFileId = parsedDrive.id;
+      previewUrl = parsedDrive.previewUrl;
+      downloadUrl = parsedDrive.downloadUrl;
+    } else if (parsedDrive && parsedDrive.type === "folder") {
+      source = "google_drive";
+      driveUrl = parsedDrive.openUrl;
+      driveFileId = parsedDrive.id;
+      previewUrl = parsedDrive.previewUrl;
+      downloadUrl = parsedDrive.openUrl;
+    } else if (linkInput) {
+      previewUrl = linkInput;
+      downloadUrl = body.downloadUrl?.trim() || linkInput;
+    }
+
+    const existingIdx = body.id
+      ? catalog.resources.findIndex((r) => r.id === body.id)
+      : -1;
+
+    const item: ResourceItem = {
+      id:
+        existingIdx >= 0
+          ? catalog.resources[existingIdx].id
+          : `res-${crypto.randomUUID().slice(0, 8)}`,
+      courseId,
+      title,
+      category,
+      yearOrTerm: (body.yearOrTerm || "").trim() || undefined,
+      description: (body.description || "").trim() || undefined,
+      source,
+      driveUrl,
+      driveFileId,
+      previewUrl,
+      downloadUrl,
+      blobKey: body.blobKey?.trim() || undefined,
+      fileName: body.fileName?.trim() || undefined,
+      mimeType: body.mimeType?.trim() || undefined,
+      fileSize: typeof body.fileSize === "number" ? body.fileSize : undefined,
+      createdAt:
+        existingIdx >= 0
+          ? catalog.resources[existingIdx].createdAt
+          : new Date().toISOString(),
+    };
+
+    if (existingIdx >= 0) {
+      catalog.resources[existingIdx] = item;
+    } else {
+      catalog.resources.unshift(item);
+    }
+
+    const updated = await writeCatalog(catalog);
+    return Response.json({ resource: item, catalog: updated });
+  }
+
+  if (req.method === "DELETE") {
+    const url = new URL(req.url);
+    const id = url.searchParams.get("id")?.trim();
+    if (!id) {
+      return Response.json({ error: "Resource id is required." }, { status: 400 });
+    }
+
+    const target = catalog.resources.find((r) => r.id === id);
+    if (target?.blobKey) {
+      try {
+        await getFilesStore().delete(target.blobKey);
+      } catch {
+        // Ignore missing blob
+      }
+    }
+
+    catalog.resources = catalog.resources.filter((r) => r.id !== id);
+    const updated = await writeCatalog(catalog);
+    return Response.json({ ok: true, catalog: updated });
+  }
+
+  return new Response("Method not allowed", { status: 405 });
+};
+
+export const config: Config = {
+  path: "/api/admin/resources",
+  method: ["POST", "DELETE"],
+};
