@@ -1,6 +1,10 @@
 import crypto from "node:crypto";
 import type { Config } from "@netlify/functions";
-import { parseGoogleDriveUrl } from "../../shared/drive.ts";
+import {
+  buildInternalDocUrls,
+  detectProxyDocKind,
+  parseGoogleDriveUrl,
+} from "../../shared/drive.ts";
 import type { ResourceCategory, ResourceItem } from "../../shared/types.ts";
 import {
   readCatalog,
@@ -125,19 +129,19 @@ export default async (req: Request) => {
   for (const file of files) {
     if (existingIds.has(file.id)) continue;
 
-    let previewUrl = `https://drive.google.com/file/d/${file.id}/preview`;
-    let downloadUrl = `https://drive.google.com/uc?export=download&id=${file.id}`;
     let openUrl = `https://drive.google.com/file/d/${file.id}/view`;
-
     if (file.mimeType === "application/vnd.google-apps.presentation") {
-      previewUrl = `https://docs.google.com/presentation/d/${file.id}/preview`;
-      downloadUrl = `https://docs.google.com/presentation/d/${file.id}/export/pptx`;
       openUrl = `https://docs.google.com/presentation/d/${file.id}/edit`;
     } else if (file.mimeType === "application/vnd.google-apps.document") {
-      previewUrl = `https://docs.google.com/document/d/${file.id}/preview`;
-      downloadUrl = `https://docs.google.com/document/d/${file.id}/export?format=pdf`;
       openUrl = `https://docs.google.com/document/d/${file.id}/edit`;
     }
+
+    const docKind = detectProxyDocKind(file.name, file.mimeType);
+    const { previewUrl, downloadUrl } = buildInternalDocUrls(
+      file.id,
+      docKind,
+      file.name
+    );
 
     const resource: ResourceItem = {
       id: `res-${crypto.randomUUID().slice(0, 8)}`,

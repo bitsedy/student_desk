@@ -5,10 +5,8 @@ import {
   Bookmark,
   Check,
   Download,
-  ExternalLink,
   FileSpreadsheet,
   FileText,
-  FolderOpen,
   HardDriveDownload,
   Presentation,
   Share2,
@@ -68,7 +66,6 @@ export function CourseDetailPage() {
 
   const [tab, setTab] = useState<"exams" | "quizzes" | "materials">(initialTab);
   const [yearFilter, setYearFilter] = useState<string>("ALL");
-  const [showDriveFolder, setShowDriveFolder] = useState(false);
   const [activeResource, setActiveResource] = useState<ResourceItem | null>(
     null
   );
@@ -218,56 +215,6 @@ export function CourseDetailPage() {
           className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-xs font-medium text-[var(--text)]"
         />
       </div>
-
-      {/* Linked Google Drive Folder */}
-      {course.driveFolderUrl && (
-        <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent-soft-text)]">
-                <FolderOpen className="h-5 w-5" />
-              </span>
-              <div>
-                <p className="text-sm font-bold text-[var(--text)]">
-                  UMaT Google Drive Folder
-                </p>
-                <p className="text-xs text-[var(--muted)]">
-                  Browse the shared source folder directly
-                </p>
-              </div>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {course.driveFolderId && (
-                <button
-                  type="button"
-                  onClick={() => setShowDriveFolder((v) => !v)}
-                  className="min-h-[38px] rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 text-xs font-semibold text-[var(--text)]"
-                >
-                  {showDriveFolder ? "Hide Preview" : "Browse Inside App"}
-                </button>
-              )}
-              <a
-                href={course.driveFolderUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[var(--accent)] px-3.5 text-xs font-semibold text-[var(--accent-fg)]"
-              >
-                Open Drive <ExternalLink className="h-3.5 w-3.5" />
-              </a>
-            </div>
-          </div>
-
-          {showDriveFolder && course.driveFolderId && (
-            <div className="mt-4 overflow-hidden rounded-xl border border-[var(--border)] bg-white">
-              <iframe
-                title={`${course.code} Google Drive Folder`}
-                src={`https://drive.google.com/embeddedfolderview?id=${course.driveFolderId}#list`}
-                className="h-80 w-full border-0"
-              />
-            </div>
-          )}
-        </div>
-      )}
 
       {/* 3-Way Segmented Switch: Past Exams | Past Quizzes (Tests) | Course Materials */}
       <div className="grid grid-cols-3 rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-1">
@@ -425,9 +372,7 @@ export function CourseDetailPage() {
                   {downloadHref && (
                     <a
                       href={downloadHref}
-                      target="_blank"
-                      rel="noreferrer"
-                      download={res.fileName || undefined}
+                      download={res.fileName || `${res.title}.pdf`}
                       className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text)]"
                       aria-label={`Download ${res.title}`}
                       title="Download"

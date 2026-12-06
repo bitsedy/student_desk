@@ -19,7 +19,7 @@ export const DEFAULT_BRANDING: LeaderBranding = {
 
 // Compact client fallback while /api/catalog or /data/umatCatalog.json loads.
 export const DEFAULT_CATALOG: CatalogData = {
-  catalogVersion: 2,
+  catalogVersion: 3,
   rootDriveFolderUrl: UMAT_ROOT_DRIVE_URL,
   updatedAt: "2026-12-06T00:00:00.000Z",
   courses: [],

@@ -442,7 +442,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     async (resource: ResourceItem): Promise<boolean> => {
       const isPinned = progress.pinnedResourceIds.includes(resource.id);
       if (isPinned) {
-        if (resource.previewUrl?.startsWith("/api/files/")) {
+        if (
+          resource.previewUrl?.startsWith("/api/files/") ||
+          resource.previewUrl?.startsWith("/api/doc/")
+        ) {
           await unpinUrlOffline(resource.previewUrl);
         }
         updateProgress((prev) => ({
@@ -454,7 +457,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         return false;
       }
 
-      if (resource.previewUrl?.startsWith("/api/files/")) {
+      if (
+        resource.previewUrl?.startsWith("/api/files/") ||
+        resource.previewUrl?.startsWith("/api/doc/")
+      ) {
         await pinUrlOffline(resource.previewUrl);
       }
       updateProgress((prev) => ({

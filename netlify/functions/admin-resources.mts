@@ -56,7 +56,9 @@ export default async (req: Request) => {
     }
 
     const linkInput = (body.driveUrl || body.rawUrl || body.previewUrl || "").trim();
-    const parsedDrive = linkInput ? parseGoogleDriveUrl(linkInput) : null;
+    const parsedDrive = linkInput
+      ? parseGoogleDriveUrl(linkInput, body.fileName || title)
+      : null;
 
     let source = body.source || "external_link";
     let driveUrl = body.driveUrl?.trim() || undefined;

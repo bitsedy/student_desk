@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
+  ArrowRight,
   Check,
   Copy,
   Download,
-  ExternalLink,
   FileText,
   FolderOpen,
   HardDrive,
@@ -171,7 +171,7 @@ export function GlobalSearchModal() {
                           </p>
                         </div>
                       </div>
-                      <ExternalLink className="h-4 w-4 shrink-0 text-[var(--muted)]" />
+                      <ArrowRight className="h-4 w-4 shrink-0 text-[var(--muted)]" />
                     </button>
                   );
                 })}

@@ -3,8 +3,6 @@ import { Link } from "react-router-dom";
 import {
   ArrowRight,
   Bookmark,
-  ExternalLink,
-  FolderOpen,
   RotateCcw,
   Search,
   UploadCloud,
@@ -186,18 +184,6 @@ export function LibraryPage() {
         </div>
 
         <div className="flex flex-wrap gap-2">
-          {catalog.rootDriveFolderUrl && (
-            <a
-              href={catalog.rootDriveFolderUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--text)] hover:border-[var(--accent)]"
-            >
-              <FolderOpen className="h-3.5 w-3.5 text-[var(--accent)]" />
-              Drive Archive
-              <ExternalLink className="h-3 w-3" />
-            </a>
-          )}
           <button
             type="button"
             onClick={() =>

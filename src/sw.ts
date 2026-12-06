@@ -21,9 +21,11 @@ registerRoute(
   })
 );
 
-// Cache uploaded PDFs/handouts and pinned resources offline
+// Cache uploaded PDFs/handouts and proxied Drive study files offline
 registerRoute(
-  ({ url }) => url.pathname.startsWith("/api/files/"),
+  ({ url }) =>
+    url.pathname.startsWith("/api/files/") ||
+    url.pathname.startsWith("/api/doc/"),
   new CacheFirst({
     cacheName: "sgd-offline-pins",
     plugins: [

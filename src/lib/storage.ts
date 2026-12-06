@@ -92,7 +92,7 @@ export function loadCachedCatalog(): CatalogData {
     if (
       Array.isArray(parsed.courses) &&
       Array.isArray(parsed.resources) &&
-      (parsed.catalogVersion || 1) >= 2
+      (parsed.catalogVersion || 1) >= 3
     ) {
       return parsed;
     }
@@ -340,7 +340,10 @@ export function gradeReviewSchedule(
 }
 
 export async function pinUrlOffline(url: string): Promise<boolean> {
-  if (!("caches" in window) || !url.startsWith("/api/files/")) {
+  if (
+    !("caches" in window) ||
+    (!url.startsWith("/api/files/") && !url.startsWith("/api/doc/"))
+  ) {
     return false;
   }
   try {

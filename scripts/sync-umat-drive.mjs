@@ -1,8 +1,20 @@
 import fs from "node:fs";
 import path from "node:path";
-import { UMAT_BASELINE_COURSES, UMAT_ROOT_DRIVE_URL, PROGRAM_BY_CODE } from "../shared/umatPrograms.ts";
+import { UMAT_BASELINE_COURSES, PROGRAM_BY_CODE } from "../shared/umatPrograms.ts";
+import { buildInternalDocUrls, detectProxyDocKind } from "../shared/drive.ts";
 
 const ROOT_FOLDER_ID = "1GS6nd9jEupzPjC0ULTnuEn5VFCiA_0aA";
+
+// Files verified as password-encrypted, temp lock files, or unsupported formats
+const BLOCKED_DRIVE_IDS = new Set([
+  "1kKdRGrHQdpXfmgLXNqY-ATawFwDdJjHN", // encrypted docx
+  "1pkB-YwrHUQhRuWcnqU1fxKT8C2zd_gRz", // encrypted docx
+  "146ZJPA5IokY0E7o28Ew88EFIqOjInwTI", // encrypted docx
+  "19hS4V8F0haigkzcOAqWVNURgzjb_W3NT", // encrypted docx
+  "1q6icM42duN0exk4Mv3qBKNPqZq6TgcMi", // encrypted docx
+  "1n8kILu8THShppeHzwcx8i1d4ShxOyAkq", // ~$ temp docx lock
+  "1pglCJlZyMIrKADQZ5RAyUUwtdBPVWhEA", // encrypted PDF (/Encrypt)
+]);
 
 const PREFIX_LIST = [
   "SRID",
@@ -67,7 +79,7 @@ async function fetchFolderEntries(folderId) {
   return entries;
 }
 
-function parseDriveLinks(href) {
+function parseDriveLinks(href, rawTitle) {
   const folderMatch = href.match(/\/folders\/([a-zA-Z0-9_-]+)/);
   if (folderMatch) {
     return {
@@ -79,45 +91,54 @@ function parseDriveLinks(href) {
   const fileMatch = href.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
   if (fileMatch) {
     const id = fileMatch[1];
+    const docKind = detectProxyDocKind(rawTitle, undefined, "drive_file");
+    const { previewUrl, downloadUrl } = buildInternalDocUrls(id, docKind, rawTitle);
     return {
       isFolder: false,
       id,
+      docKind,
       openUrl: `https://drive.google.com/file/d/${id}/view`,
-      previewUrl: `https://drive.google.com/file/d/${id}/preview`,
-      downloadUrl: `https://drive.google.com/uc?export=download&id=${id}`,
+      previewUrl,
+      downloadUrl,
     };
   }
   const docMatch = href.match(/docs\.google\.com\/document\/d\/([a-zA-Z0-9_-]+)/);
   if (docMatch) {
     const id = docMatch[1];
+    const { previewUrl, downloadUrl } = buildInternalDocUrls(id, "doc", rawTitle);
     return {
       isFolder: false,
       id,
+      docKind: "doc",
       openUrl: `https://docs.google.com/document/d/${id}/edit`,
-      previewUrl: `https://docs.google.com/document/d/${id}/preview`,
-      downloadUrl: `https://docs.google.com/document/d/${id}/export?format=pdf`,
+      previewUrl,
+      downloadUrl,
     };
   }
   const presMatch = href.match(/docs\.google\.com\/presentation\/d\/([a-zA-Z0-9_-]+)/);
   if (presMatch) {
     const id = presMatch[1];
+    const { previewUrl, downloadUrl } = buildInternalDocUrls(id, "slides", rawTitle);
     return {
       isFolder: false,
       id,
+      docKind: "slides",
       openUrl: `https://docs.google.com/presentation/d/${id}/edit`,
-      previewUrl: `https://docs.google.com/presentation/d/${id}/preview`,
-      downloadUrl: `https://docs.google.com/presentation/d/${id}/export/pptx`,
+      previewUrl,
+      downloadUrl,
     };
   }
   const sheetMatch = href.match(/docs\.google\.com\/spreadsheets\/d\/([a-zA-Z0-9_-]+)/);
   if (sheetMatch) {
     const id = sheetMatch[1];
+    const { previewUrl, downloadUrl } = buildInternalDocUrls(id, "sheet", rawTitle);
     return {
       isFolder: false,
       id,
+      docKind: "sheet",
       openUrl: `https://docs.google.com/spreadsheets/d/${id}/edit`,
-      previewUrl: `https://docs.google.com/spreadsheets/d/${id}/preview`,
-      downloadUrl: `https://docs.google.com/spreadsheets/d/${id}/export?format=xlsx`,
+      previewUrl,
+      downloadUrl,
     };
   }
   return { isFolder: false, id: "", openUrl: href, previewUrl: href, downloadUrl: href };
@@ -347,10 +368,54 @@ function inferProgramsFromKeywords(title, prefixes) {
   return Array.from(set).filter((code) => Boolean(PROGRAM_BY_CODE[code]));
 }
 
+function isJunkOrUnsupported(title, id) {
+  if (!id || BLOCKED_DRIVE_IDS.has(id)) return true;
+  const lower = title.toLowerCase().trim();
+  if (lower.startsWith("~$")) return true;
+  if (lower === "desktop.ini" || lower.endsWith(".ini") || lower.endsWith(".heic")) {
+    return true;
+  }
+  return false;
+}
+
+async function verifyFileAccessible(file) {
+  const { id, docKind } = file;
+  let checkUrl = `https://drive.usercontent.google.com/download?id=${id}&export=download&confirm=t`;
+  if (docKind === "doc") {
+    checkUrl = `https://docs.google.com/document/d/${id}/export?format=pdf`;
+  } else if (docKind === "slides") {
+    checkUrl = `https://docs.google.com/presentation/d/${id}/export/pdf`;
+  } else if (docKind === "sheet") {
+    checkUrl = `https://docs.google.com/spreadsheets/d/${id}/export?format=pdf`;
+  }
+
+  try {
+    const res = await fetch(checkUrl, {
+      method: "HEAD",
+      redirect: "manual",
+      headers: { "User-Agent": "Mozilla/5.0 (compatible; StudentGuideDesk/3.0)" },
+    });
+    const loc = res.headers.get("location") || "";
+    if (
+      res.status === 401 ||
+      res.status === 403 ||
+      res.status === 404 ||
+      res.status === 432 ||
+      loc.includes("accounts.google.com") ||
+      loc.includes("ServiceLogin")
+    ) {
+      return false;
+    }
+    return res.status === 200 || res.status === 302 || res.status === 303 || res.status === 307;
+  } catch {
+    return false;
+  }
+}
+
 async function crawlDriveTree() {
   const visitedFolders = new Set();
   const seenFiles = new Set();
-  const files = [];
+  const rawFiles = [];
   const folders = [];
 
   async function walk(folderId, trail) {
@@ -358,13 +423,16 @@ async function crawlDriveTree() {
     visitedFolders.add(folderId);
     const entries = await fetchFolderEntries(folderId);
     for (const entry of entries) {
-      const parsed = parseDriveLinks(entry.href);
+      const parsed = parseDriveLinks(entry.href, entry.title);
       if (parsed.isFolder && parsed.id) {
         folders.push({ id: parsed.id, title: entry.title, openUrl: parsed.openUrl, trail });
         await walk(parsed.id, [...trail, entry.title]);
       } else if (parsed.id && !seenFiles.has(parsed.id)) {
         seenFiles.add(parsed.id);
-        files.push({
+        if (isJunkOrUnsupported(entry.title, parsed.id)) {
+          continue;
+        }
+        rawFiles.push({
           ...parsed,
           rawTitle: entry.title,
           folderId,
@@ -375,7 +443,26 @@ async function crawlDriveTree() {
   }
 
   await walk(ROOT_FOLDER_ID, ["UMaT Archive"]);
-  return { files, folders };
+
+  // Verify accessibility across all discovered files so zero locked files remain
+  const verified = [];
+  let cursor = 0;
+  let skippedLocked = 0;
+  async function worker() {
+    while (cursor < rawFiles.length) {
+      const item = rawFiles[cursor++];
+      const ok = await verifyFileAccessible(item);
+      if (ok) verified.push(item);
+      else {
+        skippedLocked += 1;
+        console.log(`Skipped restricted/locked file: ${item.rawTitle} (${item.id})`);
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: 20 }, () => worker()));
+  console.log(`Accessibility check: ${verified.length} accessible, ${skippedLocked} skipped.`);
+
+  return { files: verified, folders };
 }
 
 function buildCatalog(crawled) {
@@ -437,7 +524,6 @@ function buildCatalog(crawled) {
     }
 
     const deptInfo = PROGRAM_BY_CODE[primaryPrefix] || PROGRAM_BY_CODE.GEN;
-    const folderMeta = crawled.folders.find((f) => f.id === file.folderId);
     const shortCode = courseNum
       ? `${primaryPrefix} ${courseNum}`
       : `${primaryPrefix === "GEN" ? "UMaT" : primaryPrefix} ${level.replace("Level ", "")}`;
@@ -451,8 +537,6 @@ function buildCatalog(crawled) {
       level,
       semester,
       description: `UMaT ${deptInfo.name} (${level}, ${semester}) study materials & past questions.`,
-      driveFolderUrl: folderMeta?.openUrl || UMAT_ROOT_DRIVE_URL,
-      driveFolderId: folderMeta?.id || ROOT_FOLDER_ID,
       createdAt: "2026-12-01T00:00:00.000Z",
     };
     coursesMap.set(normKey, newCourse);
@@ -470,29 +554,32 @@ function buildCatalog(crawled) {
     resources.push({
       id: `drv-${file.id.slice(0, 14)}`,
       courseId: course.id,
-      title: file.rawTitle.replace(/\.(pdf|docx?|pptx?|xlsx?)$/i, "").trim(),
+      title: file.rawTitle.replace(/\.(pdf|docx?|pptx?|xlsx?|txt)$/i, "").trim(),
       category,
       yearOrTerm: year ? `${year} · ${semester === "First Semester" ? "Sem 1" : "Sem 2"}` : semester,
       year,
       semester,
       level: course.level,
       source: "google_drive",
-      driveUrl: file.openUrl,
       driveFileId: file.id,
       previewUrl: file.previewUrl,
       downloadUrl: file.downloadUrl,
       fileName: file.rawTitle,
+      mimeType: file.docKind === "text" ? "text/plain" : "application/pdf",
       createdAt: "2026-12-01T00:00:00.000Z",
     });
   }
 
-  const courses = Array.from(coursesMap.values()).sort((a, b) =>
-    a.level.localeCompare(b.level) || a.code.localeCompare(b.code)
-  );
+  const baselineIds = new Set(UMAT_BASELINE_COURSES.map((c) => c.id));
+  const usedCourseIds = new Set(resources.map((r) => r.courseId));
+  const courses = Array.from(coursesMap.values())
+    .filter((c) => baselineIds.has(c.id) || usedCourseIds.has(c.id))
+    .sort(
+      (a, b) => a.level.localeCompare(b.level) || a.code.localeCompare(b.code)
+    );
 
   return {
-    catalogVersion: 2,
-    rootDriveFolderUrl: UMAT_ROOT_DRIVE_URL,
+    catalogVersion: 3,
     courses,
     resources,
     updatedAt: now,

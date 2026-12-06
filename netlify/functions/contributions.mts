@@ -170,7 +170,7 @@ export default async (req: Request) => {
         { status: 400 }
       );
     }
-    const parsed = parseGoogleDriveUrl(rawUrl);
+    const parsed = parseGoogleDriveUrl(rawUrl, title);
     if (parsed.type === "file" || parsed.type === "folder") {
       source = "google_drive";
       driveUrl = parsed.openUrl;
