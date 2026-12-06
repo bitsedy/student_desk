@@ -89,7 +89,11 @@ export function loadCachedCatalog(): CatalogData {
     const raw = localStorage.getItem(KEYS.catalog);
     if (!raw) return DEFAULT_CATALOG;
     const parsed = JSON.parse(raw) as CatalogData;
-    if (Array.isArray(parsed.courses) && Array.isArray(parsed.resources)) {
+    if (
+      Array.isArray(parsed.courses) &&
+      Array.isArray(parsed.resources) &&
+      (parsed.catalogVersion || 1) >= 2
+    ) {
       return parsed;
     }
   } catch {
@@ -110,7 +114,11 @@ export function loadCachedBranding(): LeaderBranding {
   try {
     const raw = localStorage.getItem(KEYS.branding);
     if (!raw) return DEFAULT_BRANDING;
-    return { ...DEFAULT_BRANDING, ...(JSON.parse(raw) as LeaderBranding) };
+    const parsed = JSON.parse(raw) as LeaderBranding;
+    if ((parsed.brandingVersion || 1) < 2) {
+      return DEFAULT_BRANDING;
+    }
+    return { ...DEFAULT_BRANDING, ...parsed };
   } catch {
     return DEFAULT_BRANDING;
   }

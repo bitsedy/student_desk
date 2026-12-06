@@ -80,49 +80,35 @@ function drawIcon(size) {
       g = Math.round(130 - t * 22);
       b = Math.round(121 - t * 18);
 
-      // Left open page (#F8FAFC)
-      if (insideRoundedRect(x, y, s(15), s(16), s(16), s(32), s(3))) {
+      // Left open folio page (#F8FAFC)
+      if (insideRoundedRect(x, y, s(16), s(17), s(14.5), s(29), s(3))) {
         r = 248;
         g = 250;
         b = 252;
       }
-      // Right open page (#CCFBF1)
-      if (insideRoundedRect(x, y, s(33), s(16), s(16), s(32), s(3))) {
+      // Right open folio page (#CCFBF1)
+      if (insideRoundedRect(x, y, s(33.5), s(17), s(14.5), s(29), s(3))) {
         r = 204;
         g = 251;
         b = 241;
       }
-      // Text lines on left page
-      if (
-        insideRoundedRect(x, y, s(19), s(23), s(8), s(2.5), s(1)) ||
-        insideRoundedRect(x, y, s(19), s(29), s(8), s(2.5), s(1)) ||
-        insideRoundedRect(x, y, s(19), s(35), s(6), s(2.5), s(1))
-      ) {
-        r = 15;
-        g = 118;
-        b = 110;
-      }
-      // Text lines on right page
-      if (
-        insideRoundedRect(x, y, s(37), s(23), s(8), s(2.5), s(1)) ||
-        insideRoundedRect(x, y, s(37), s(29), s(6), s(2.5), s(1))
-      ) {
-        r = 15;
-        g = 118;
-        b = 110;
-      }
-      // Amber focus badge (#D97706) with teal ring
-      const dx = x - s(46);
-      const dy = y - s(45);
-      const dist = Math.hypot(dx, dy);
-      if (dist <= s(9.5) && dist > s(7)) {
-        r = 15;
-        g = 118;
-        b = 110;
-      } else if (dist <= s(7)) {
+      // Classic bookmark ribbon (#D97706) at top-right page
+      if (insideRoundedRect(x, y, s(38), s(17), s(6), s(10), s(0.8))) {
         r = 217;
         g = 119;
         b = 6;
+      }
+      // Crisp folio lines on left & right pages
+      if (
+        insideRoundedRect(x, y, s(20), s(24), s(6.5), s(2.2), s(1)) ||
+        insideRoundedRect(x, y, s(20), s(30), s(6.5), s(2.2), s(1)) ||
+        insideRoundedRect(x, y, s(20), s(36), s(4.5), s(2.2), s(1)) ||
+        insideRoundedRect(x, y, s(37.5), s(32.5), s(6.5), s(2.2), s(1)) ||
+        insideRoundedRect(x, y, s(37.5), s(38), s(4.5), s(2.2), s(1))
+      ) {
+        r = 15;
+        g = 118;
+        b = 110;
       }
 
       const idx = (y * size + x) * 4;

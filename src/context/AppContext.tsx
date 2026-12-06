@@ -10,6 +10,7 @@ import type {
   CatalogData,
   ExamDate,
   LeaderBranding,
+  ResourceCategory,
   ResourceItem,
   ReviewItem,
   StudentProgress,
@@ -41,6 +42,17 @@ export interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>;
 }
 
+export interface ContributePreset {
+  program?: string;
+  level?: string;
+  semester?: string;
+  courseId?: string;
+  courseCode?: string;
+  courseTitle?: string;
+  category?: ResourceCategory;
+  yearOrTerm?: string;
+}
+
 interface AppContextValue {
   catalog: CatalogData;
   branding: LeaderBranding;
@@ -57,17 +69,25 @@ interface AppContextValue {
   installOpen: boolean;
   offlineOpen: boolean;
   backupOpen: boolean;
+  contributeModalState: { open: boolean; preset?: ContributePreset };
   setSearchOpen: (v: boolean) => void;
   setDrawerOpen: (v: boolean) => void;
   setInitiativeOpen: (v: boolean) => void;
   setInstallOpen: (v: boolean) => void;
   setOfflineOpen: (v: boolean) => void;
   setBackupOpen: (v: boolean) => void;
+  openContributeModal: (preset?: ContributePreset) => void;
+  closeContributeModal: () => void;
   toggleTheme: () => void;
   refreshCatalog: () => Promise<void>;
   refreshBranding: () => Promise<void>;
   setCatalogDirect: (next: CatalogData) => void;
   setBrandingDirect: (next: LeaderBranding) => void;
+  setAcademicProfile: (profile: {
+    preferredProgram?: string;
+    preferredLevel?: string;
+    preferredSemester?: string;
+  }) => void;
   toggleCourseSelection: (courseId: string) => void;
   setTimetableBlocks: (blocks: StudyBlock[]) => void;
   toggleBlockDone: (blockId: string, dateISO?: string) => void;
@@ -109,12 +129,30 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [installOpen, setInstallOpen] = useState(false);
   const [offlineOpen, setOfflineOpen] = useState(false);
   const [backupOpen, setBackupOpen] = useState(false);
+  const [contributeModalState, setContributeModalState] = useState<{
+    open: boolean;
+    preset?: ContributePreset;
+  }>({ open: false });
 
   const refreshCatalog = useCallback(async () => {
     try {
       const res = await fetch("/api/catalog");
       if (res.ok) {
         const data = (await res.json()) as CatalogData;
+        if (Array.isArray(data.courses) && data.courses.length > 0) {
+          setCatalog(data);
+          saveCachedCatalog(data);
+          return;
+        }
+      }
+    } catch {
+      // Fallback to static UMaT snapshot below
+    }
+
+    try {
+      const staticRes = await fetch("/data/umatCatalog.json");
+      if (staticRes.ok) {
+        const data = (await staticRes.json()) as CatalogData;
         setCatalog(data);
         saveCachedCatalog(data);
       }
@@ -210,6 +248,28 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setBranding(next);
     saveCachedBranding(next);
   }, []);
+
+  const openContributeModal = useCallback((preset?: ContributePreset) => {
+    setContributeModalState({ open: true, preset });
+  }, []);
+
+  const closeContributeModal = useCallback(() => {
+    setContributeModalState({ open: false });
+  }, []);
+
+  const setAcademicProfile = useCallback(
+    (profile: {
+      preferredProgram?: string;
+      preferredLevel?: string;
+      preferredSemester?: string;
+    }) => {
+      updateProgress((prev) => ({
+        ...prev,
+        ...profile,
+      }));
+    },
+    [updateProgress]
+  );
 
   const toggleCourseSelection = useCallback(
     (courseId: string) => {
@@ -472,17 +532,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       installOpen,
       offlineOpen,
       backupOpen,
+      contributeModalState,
       setSearchOpen,
       setDrawerOpen,
       setInitiativeOpen,
       setInstallOpen,
       setOfflineOpen,
       setBackupOpen,
+      openContributeModal,
+      closeContributeModal,
       toggleTheme,
       refreshCatalog,
       refreshBranding,
       setCatalogDirect,
       setBrandingDirect,
+      setAcademicProfile,
       toggleCourseSelection,
       setTimetableBlocks,
       toggleBlockDone,
@@ -516,11 +580,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       installOpen,
       offlineOpen,
       backupOpen,
+      contributeModalState,
+      openContributeModal,
+      closeContributeModal,
       toggleTheme,
       refreshCatalog,
       refreshBranding,
       setCatalogDirect,
       setBrandingDirect,
+      setAcademicProfile,
       toggleCourseSelection,
       setTimetableBlocks,
       toggleBlockDone,

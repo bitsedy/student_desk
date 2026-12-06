@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <circle cx="32" cy="32" r="30" fill="#9F1239"/>
+  <circle cx="32" cy="32" r="26" stroke="#F59E0B" stroke-width="2"/>
+  <circle cx="32" cy="32" r="22" stroke="#FDE68A" stroke-opacity="0.4" stroke-width="1"/>
+  <text x="32" y="37" text-anchor="middle" fill="#FFFFFF" font-family="Plus Jakarta Sans, Inter, Arial, sans-serif" font-size="16" font-weight="800" letter-spacing="1.2">OOB</text>
+</svg>

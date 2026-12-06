@@ -89,6 +89,10 @@ export default async (req: Request) => {
       ? catalog.resources.findIndex((r) => r.id === body.id)
       : -1;
 
+    const courseObj = catalog.courses.find((c) => c.id === courseId);
+    const yearOrTerm = (body.yearOrTerm || "").trim() || undefined;
+    const yearMatch = (yearOrTerm || "").match(/\b(20\d{2})\b/);
+
     const item: ResourceItem = {
       id:
         existingIdx >= 0
@@ -97,7 +101,14 @@ export default async (req: Request) => {
       courseId,
       title,
       category,
-      yearOrTerm: (body.yearOrTerm || "").trim() || undefined,
+      yearOrTerm,
+      year: (body.year || "").trim() || (yearMatch ? yearMatch[1] : undefined),
+      semester:
+        body.semester ||
+        (courseObj?.semester === "Second Semester"
+          ? "Second Semester"
+          : "First Semester"),
+      level: (body.level || "").trim() || courseObj?.level,
       description: (body.description || "").trim() || undefined,
       source,
       driveUrl,

@@ -5,7 +5,9 @@ import {
   Bell,
   BookOpen,
   CalendarClock,
+  ClipboardCheck,
   Download,
+  FilePlus2,
   GraduationCap,
   HardDrive,
   Home,
@@ -19,11 +21,12 @@ import {
   X,
 } from "lucide-react";
 import { useApp } from "../../context/AppContext";
-import { BrandMark } from "../common/BrandMark";
+import { BrandMark, LogoLoader, LogoLoadingScreen } from "../common/BrandMark";
 import {
   InitiativeModal,
   LeaderInitiativePill,
 } from "../common/LeaderBrandingView";
+import { ContributeModal } from "../modals/ContributeModal";
 import {
   BackupRestoreModal,
   GlobalSearchModal,
@@ -34,6 +37,7 @@ import {
 const NAV_ITEMS = [
   { to: "/", label: "Home", icon: Home, end: true },
   { to: "/library", label: "Library", icon: BookOpen, end: false },
+  { to: "/quizzes", label: "Quizzes", icon: ClipboardCheck, end: false },
   { to: "/timetable", label: "Timetable", icon: CalendarClock, end: false },
   { to: "/learn", label: "Learn", icon: GraduationCap, end: false },
 ];
@@ -41,6 +45,8 @@ const NAV_ITEMS = [
 export function AppShell({ children }: { children: React.ReactNode }) {
   const {
     branding,
+    loading,
+    catalog,
     offlineMode,
     theme,
     toggleTheme,
@@ -53,6 +59,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     setInitiativeOpen,
     setOfflineOpen,
     setBackupOpen,
+    openContributeModal,
     triggerInstallPrompt,
   } = useApp();
 
@@ -70,7 +77,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             onClick={() => navigate("/")}
             className="flex w-full items-center gap-3 rounded-xl px-2 py-1.5 text-left"
           >
-            <BrandMark />
+            {loading ? <LogoLoader size="sm" /> : <BrandMark />}
             <div className="min-w-0">
               <p className="truncate text-sm font-bold text-[var(--text)]">
                 {branding.appName}
@@ -138,7 +145,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 onClick={() => navigate("/")}
                 className="flex min-w-0 items-center gap-2.5 md:hidden"
               >
-                <BrandMark size="sm" />
+                {loading ? <LogoLoader size="sm" /> : <BrandMark size="sm" />}
                 <span className="truncate text-sm font-bold text-[var(--text)]">
                   {branding.appName}
                 </span>
@@ -191,15 +198,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         {/* Page Content */}
         <main className="mx-auto w-full max-w-4xl flex-1 px-4 pb-24 pt-5 md:px-6 md:pb-10">
-          {children}
+          {loading && catalog.courses.length === 0 ? (
+            <LogoLoadingScreen />
+          ) : (
+            children
+          )}
         </main>
 
-        {/* Mobile Bottom Navigation Bar (4 crisp tabs) */}
+        {/* Mobile Bottom Navigation Bar (5 crisp tabs) */}
         <nav
           aria-label="Mobile navigation"
           className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-[var(--border)] bg-[var(--surface)]/95 backdrop-blur-xs md:hidden"
         >
-          <div className="mx-auto grid max-w-md grid-cols-4 px-2 pt-1.5">
+          <div className="mx-auto grid max-w-md grid-cols-5 px-1.5 pt-1.5">
             {NAV_ITEMS.map(({ to, label, icon: Icon, end }) => (
               <NavLink
                 key={to}
@@ -272,6 +283,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     <span>Install App on Phone</span>
                   </button>
                 )}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDrawerOpen(false);
+                    openContributeModal();
+                  }}
+                  className="flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-sm font-medium text-[var(--text)] hover:bg-[var(--surface-2)]"
+                >
+                  <FilePlus2 className="h-4.5 w-4.5 shrink-0 text-[var(--accent)]" />
+                  <span>Contribute Past Paper / Quiz</span>
+                </button>
 
                 <button
                   type="button"
@@ -378,6 +401,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Utility Modals */}
       <GlobalSearchModal />
+      <ContributeModal />
       <InstallAppModal />
       <OfflineSavedModal />
       <BackupRestoreModal />

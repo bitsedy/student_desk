@@ -1,0 +1,350 @@
+import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import {
+  ArrowRight,
+  ClipboardCheck,
+  Clock,
+  FileText,
+  Search,
+  UploadCloud,
+} from "lucide-react";
+import {
+  UMAT_LEVELS,
+  UMAT_SEMESTERS,
+  type ResourceItem,
+} from "../../shared/types";
+import { PROGRAM_BY_CODE, UMAT_PROGRAMS } from "../../shared/umatPrograms";
+import { useApp } from "../context/AppContext";
+import { ResourceViewerModal } from "../components/library/ResourceViewerModal";
+import { AvailableSoonCard } from "../components/common/AvailableSoonCard";
+
+export function QuizzesPage() {
+  const { catalog, progress, setAcademicProfile, openContributeModal } =
+    useApp();
+
+  const [selectedLevel, setSelectedLevel] = useState<string>(
+    progress.preferredLevel &&
+      UMAT_LEVELS.includes(progress.preferredLevel as (typeof UMAT_LEVELS)[number])
+      ? progress.preferredLevel
+      : "Level 100"
+  );
+  const [selectedProgram, setSelectedProgram] = useState<string>(
+    progress.preferredProgram || "ALL"
+  );
+  const [selectedSemester, setSelectedSemester] = useState<string>(
+    progress.preferredSemester || "ALL"
+  );
+  const [query, setQuery] = useState("");
+  const [activeResource, setActiveResource] = useState<ResourceItem | null>(
+    null
+  );
+
+  const coursesInScope = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return catalog.courses.filter((c) => {
+      if (c.level !== selectedLevel) return false;
+      if (
+        selectedProgram !== "ALL" &&
+        !c.programs?.includes(selectedProgram) &&
+        !c.department
+          .toLowerCase()
+          .includes(
+            (PROGRAM_BY_CODE[selectedProgram]?.name || "").toLowerCase()
+          )
+      ) {
+        return false;
+      }
+      if (selectedSemester !== "ALL" && c.semester !== selectedSemester) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        c.code.toLowerCase().includes(q) || c.title.toLowerCase().includes(q)
+      );
+    });
+  }, [catalog.courses, query, selectedLevel, selectedProgram, selectedSemester]);
+
+  const quizzesByCourse = useMemo(() => {
+    const map = new Map<string, ResourceItem[]>();
+    for (const r of catalog.resources) {
+      if (r.category !== "past_quiz" && r.category !== "past_test") continue;
+      const list = map.get(r.courseId) || [];
+      list.push(r);
+      map.set(r.courseId, list);
+    }
+    return map;
+  }, [catalog.resources]);
+
+  const availableQuizEntries = useMemo(() => {
+    const entries: Array<{
+      resource: ResourceItem;
+      course: (typeof catalog.courses)[number];
+    }> = [];
+    for (const c of coursesInScope) {
+      const list = quizzesByCourse.get(c.id) || [];
+      for (const r of list) {
+        entries.push({ resource: r, course: c });
+      }
+    }
+    return entries;
+  }, [coursesInScope, quizzesByCourse]);
+
+  const activeProgLabel =
+    selectedProgram === "ALL"
+      ? "All UMaT Programmes"
+      : PROGRAM_BY_CODE[selectedProgram]?.name || selectedProgram;
+
+  return (
+    <div className="space-y-5">
+      {/* Header */}
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-extrabold text-[var(--text)]">
+            Past Quizzes & Tests
+          </h1>
+          <p className="mt-0.5 text-sm text-[var(--muted)]">
+            Mid-semester tests and class quizzes organized across UMaT Levels 100–400.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() =>
+            openContributeModal({
+              program: selectedProgram === "ALL" ? "GEN" : selectedProgram,
+              level: selectedLevel,
+              semester:
+                selectedSemester === "ALL" ? "First Semester" : selectedSemester,
+              category: "past_quiz",
+            })
+          }
+          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--accent-fg)]"
+        >
+          <UploadCloud className="h-4 w-4" />
+          Contribute Quiz / Test
+        </button>
+      </div>
+
+      {/* Level 100-400 Selector Tabs */}
+      <div className="grid grid-cols-4 gap-1.5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-1.5">
+        {UMAT_LEVELS.map((lvl) => {
+          const active = selectedLevel === lvl;
+          return (
+            <button
+              key={lvl}
+              type="button"
+              onClick={() => {
+                setSelectedLevel(lvl);
+                setAcademicProfile({ preferredLevel: lvl });
+              }}
+              className={`min-h-[42px] rounded-xl text-xs font-bold transition-colors ${
+                active
+                  ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                  : "text-[var(--muted)] hover:bg-[var(--surface-2)]"
+              }`}
+            >
+              {lvl}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Programme, Semester & Search Bar */}
+      <div className="space-y-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
+        <div className="grid gap-2.5 sm:grid-cols-2">
+          <select
+            aria-label="Filter quizzes by UMaT Programme"
+            value={selectedProgram}
+            onChange={(e) => {
+              setSelectedProgram(e.target.value);
+              setAcademicProfile({
+                preferredProgram:
+                  e.target.value === "ALL" ? undefined : e.target.value,
+              });
+            }}
+            className="min-h-[40px] rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 text-xs font-semibold text-[var(--text)]"
+          >
+            <option value="ALL">All UMaT Programmes</option>
+            {UMAT_PROGRAMS.map((p) => (
+              <option key={p.code} value={p.code}>
+                {p.code} — {p.name}
+              </option>
+            ))}
+          </select>
+
+          <div className="flex items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2">
+            <Search className="h-4 w-4 shrink-0 text-[var(--muted)]" />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search course code or quiz..."
+              className="w-full bg-transparent text-xs text-[var(--text)] placeholder:text-[var(--muted)] focus:outline-none"
+            />
+          </div>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          {["ALL", ...UMAT_SEMESTERS].map((sem) => (
+            <button
+              key={sem}
+              type="button"
+              onClick={() => setSelectedSemester(sem)}
+              className={`min-h-[34px] rounded-full px-3.5 text-xs font-semibold ${
+                selectedSemester === sem
+                  ? "bg-[var(--accent-soft)] text-[var(--accent-soft-text)]"
+                  : "border border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)]"
+              }`}
+            >
+              {sem === "ALL" ? "All Semesters" : sem}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Available Past Quizzes in this Level/Programme */}
+      <section aria-label="Available Quizzes" className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="flex items-center gap-2 text-base font-bold text-[var(--text)]">
+            <ClipboardCheck className="h-4.5 w-4.5 text-[var(--accent)]" />
+            Available {selectedLevel} Past Quizzes & Tests (
+            {availableQuizEntries.length})
+          </h2>
+        </div>
+
+        {availableQuizEntries.length === 0 ? (
+          <AvailableSoonCard
+            title="Past Quizzes & Tests will be available soon"
+            scopeLabel={`${selectedLevel} · ${activeProgLabel}${
+              selectedSemester !== "ALL" ? ` · ${selectedSemester}` : ""
+            }`}
+            description="No past quizzes or mid-semester tests are published for this filter yet. If you have a past quiz paper or snapshot, submit it below for Admin review."
+            preset={{
+              program: selectedProgram === "ALL" ? "GEN" : selectedProgram,
+              level: selectedLevel,
+              semester:
+                selectedSemester === "ALL" ? "First Semester" : selectedSemester,
+              category: "past_quiz",
+            }}
+          />
+        ) : (
+          <div className="space-y-2.5">
+            {availableQuizEntries.map(({ resource, course }) => (
+              <div
+                key={resource.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4"
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent-soft-text)]">
+                    <FileText className="h-5 w-5" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="rounded-md bg-[var(--surface-2)] px-2 py-0.5 text-[11px] font-bold text-[var(--accent)]">
+                        {course.code}
+                      </span>
+                      {resource.yearOrTerm && (
+                        <span className="text-[11px] text-[var(--muted)]">
+                          {resource.yearOrTerm}
+                        </span>
+                      )}
+                    </div>
+                    <h3 className="mt-1 truncate text-sm font-bold text-[var(--text)]">
+                      {resource.title}
+                    </h3>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveResource(resource)}
+                  className="inline-flex min-h-[38px] items-center rounded-xl bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--accent-fg)]"
+                >
+                  Open & Practice
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* Course-by-Course Quiz Status Directory */}
+      <section aria-label="Course Quiz Directory" className="space-y-3">
+        <h2 className="text-base font-bold text-[var(--text)]">
+          {selectedLevel} Courses ({coursesInScope.length})
+        </h2>
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          {coursesInScope.slice(0, 30).map((course) => {
+            const quizCount = (quizzesByCourse.get(course.id) || []).length;
+            return (
+              <div
+                key={course.id}
+                className="flex flex-col justify-between rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="rounded-md bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-bold text-[var(--accent-soft-text)]">
+                      {course.code}
+                    </span>
+                    {quizCount > 0 ? (
+                      <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
+                        {quizCount} Quiz{quizCount > 1 ? "zes" : ""}
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[var(--highlight-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--highlight)]">
+                        <Clock className="h-3 w-3" /> Will be available soon
+                      </span>
+                    )}
+                  </div>
+                  <h3 className="mt-2 text-sm font-bold text-[var(--text)]">
+                    {course.title}
+                  </h3>
+                  <p className="mt-0.5 text-xs text-[var(--muted)]">
+                    {course.department} · {course.semester || "Semester 1"}
+                  </p>
+                </div>
+
+                <div className="mt-3 flex items-center justify-between gap-2 border-t border-[var(--border)] pt-3">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openContributeModal({
+                        program:
+                          selectedProgram === "ALL"
+                            ? course.programs?.[0] || "GEN"
+                            : selectedProgram,
+                        level: course.level,
+                        semester: course.semester || "First Semester",
+                        courseId: course.id,
+                        courseCode: course.code,
+                        courseTitle: course.title,
+                        category: "past_quiz",
+                      })
+                    }
+                    className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2.5 text-[11px] font-semibold text-[var(--text)] hover:border-[var(--accent)]"
+                  >
+                    <UploadCloud className="h-3.5 w-3.5 text-[var(--accent)]" />
+                    Contribute Quiz
+                  </button>
+
+                  <Link
+                    to={`/library/${course.id}?tab=quizzes`}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--accent)] hover:underline"
+                  >
+                    View Course <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      <ResourceViewerModal
+        resource={activeResource}
+        course={catalog.courses.find((c) => c.id === activeResource?.courseId)}
+        onClose={() => setActiveResource(null)}
+      />
+    </div>
+  );
+}

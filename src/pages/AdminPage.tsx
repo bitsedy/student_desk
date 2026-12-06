@@ -2,7 +2,9 @@ import React, { useEffect, useState } from "react";
 import {
   Award,
   Check,
+  ExternalLink,
   FolderPlus,
+  Inbox,
   KeyRound,
   Link2,
   Lock,
@@ -11,14 +13,21 @@ import {
   Trash2,
   Upload,
   UserRound,
+  X,
 } from "lucide-react";
-import type {
-  AccentKey,
-  CatalogData,
-  LeaderBranding,
-  ResourceCategory,
+import {
+  UMAT_LEVELS,
+  UMAT_SEMESTERS,
+  type AccentKey,
+  type CatalogData,
+  type ContributionSubmission,
+  type LeaderBranding,
+  type ResourceCategory,
 } from "../../shared/types";
+import { UMAT_PROGRAMS } from "../../shared/umatPrograms";
 import { useApp } from "../context/AppContext";
+import { fileToBase64 } from "../lib/files";
+import { LogoLoader } from "../components/common/BrandMark";
 import {
   loadSessionPasskey,
   saveSessionPasskey,
@@ -52,16 +61,21 @@ export function AdminPage() {
   const [authError, setAuthError] = useState<string | null>(null);
 
   const [tab, setTab] = useState<
-    "courses" | "materials" | "branding" | "system"
-  >("materials");
+    "submissions" | "courses" | "materials" | "branding" | "system"
+  >("submissions");
   const [feedback, setFeedback] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  // Pending student contributions
+  const [submissions, setSubmissions] = useState<ContributionSubmission[]>([]);
 
   // Course state
   const [courseCode, setCourseCode] = useState("");
   const [courseTitle, setCourseTitle] = useState("");
-  const [courseDept, setCourseDept] = useState("");
-  const [courseLevel, setCourseLevel] = useState("200 Level");
+  const [courseProgram, setCourseProgram] = useState("CE");
+  const [courseLevel, setCourseLevel] = useState<string>("Level 200");
+  const [courseSemester, setCourseSemester] =
+    useState<string>("First Semester");
   const [courseDesc, setCourseDesc] = useState("");
   const [courseDriveUrl, setCourseDriveUrl] = useState("");
 
@@ -117,8 +131,60 @@ export function AdminPage() {
       saveSessionPasskey(keyToVerify);
       setStatus(data);
       setUnlocked(true);
+      void loadSubmissions(keyToVerify);
     } catch {
       setAuthError("Could not reach admin verification endpoint.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const loadSubmissions = async (keyOverride?: string) => {
+    const activeKey = keyOverride || passkey;
+    if (!activeKey) return;
+    try {
+      const res = await fetch("/api/admin/contributions", {
+        headers: { "x-admin-passkey": activeKey },
+      });
+      if (res.ok) {
+        const data = (await res.json()) as {
+          contributions?: ContributionSubmission[];
+        };
+        setSubmissions(data.contributions || []);
+      }
+    } catch {
+      // Ignore transient error
+    }
+  };
+
+  const handleModerateSubmission = async (
+    id: string,
+    action: "approve" | "reject"
+  ) => {
+    setBusy(true);
+    setFeedback(null);
+    try {
+      const res = await fetch("/api/admin/contributions", {
+        method: "POST",
+        headers: adminHeaders,
+        body: JSON.stringify({ id, action }),
+      });
+      const data = (await res.json()) as {
+        error?: string;
+        catalog?: CatalogData;
+        contributions?: ContributionSubmission[];
+      };
+      if (!res.ok) {
+        setFeedback(data.error || "Moderation action failed.");
+        return;
+      }
+      if (data.catalog) setCatalogDirect(data.catalog);
+      if (data.contributions) setSubmissions(data.contributions);
+      setFeedback(
+        action === "approve"
+          ? "Submission approved and published live to students."
+          : "Submission rejected and removed."
+      );
     } finally {
       setBusy(false);
     }
@@ -139,6 +205,7 @@ export function AdminPage() {
     e.preventDefault();
     setBusy(true);
     setFeedback(null);
+    const progObj = UMAT_PROGRAMS.find((p) => p.code === courseProgram);
     try {
       const res = await fetch("/api/admin/courses", {
         method: "POST",
@@ -146,8 +213,10 @@ export function AdminPage() {
         body: JSON.stringify({
           code: courseCode,
           title: courseTitle,
-          department: courseDept || "General",
+          department: progObj?.name || "General & University Core",
+          programs: [courseProgram],
           level: courseLevel,
+          semester: courseSemester,
           description: courseDesc,
           driveFolderUrl: courseDriveUrl,
         }),
@@ -165,7 +234,6 @@ export function AdminPage() {
       if (data.course?.id) setResCourseId(data.course.id);
       setCourseCode("");
       setCourseTitle("");
-      setCourseDept("");
       setCourseDesc("");
       setCourseDriveUrl("");
       setFeedback("Course saved successfully.");
@@ -223,18 +291,6 @@ export function AdminPage() {
       setBusy(false);
     }
   };
-
-  const fileToBase64 = (file: File): Promise<string> =>
-    new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => {
-        const res = String(reader.result || "");
-        const idx = res.indexOf(",");
-        resolve(idx >= 0 ? res.slice(idx + 1) : res);
-      };
-      reader.onerror = () => reject(reader.error);
-      reader.readAsDataURL(file);
-    });
 
   const uploadAdminFile = async (
     file: File,
@@ -529,13 +585,16 @@ export function AdminPage() {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-extrabold text-[var(--text)]">
-            Admin Desk
-          </h1>
-          <p className="mt-0.5 text-sm text-[var(--muted)]">
-            Upload scripts & handouts directly, link Google Drive, and configure leader branding.
-          </p>
+        <div className="flex items-center gap-3">
+          {busy && <LogoLoader size="sm" />}
+          <div>
+            <h1 className="text-2xl font-extrabold text-[var(--text)]">
+              Admin Desk
+            </h1>
+            <p className="mt-0.5 text-sm text-[var(--muted)]">
+              Review student contributions, upload papers & quizzes, link Drive, and manage leader branding.
+            </p>
+          </div>
         </div>
         <button
           type="button"
@@ -564,8 +623,14 @@ export function AdminPage() {
       )}
 
       {/* Clean Admin Tabs */}
-      <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-1 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-1 sm:grid-cols-5">
         {[
+          {
+            key: "submissions",
+            label: `Submissions (${
+              submissions.filter((s) => s.status === "pending").length
+            })`,
+          },
           { key: "materials", label: "Upload & Files" },
           { key: "courses", label: "Courses & Drive" },
           { key: "branding", label: "Leader Branding" },
@@ -575,7 +640,7 @@ export function AdminPage() {
             key={t.key}
             type="button"
             onClick={() => setTab(t.key as typeof tab)}
-            className={`min-h-[40px] rounded-xl text-xs font-semibold ${
+            className={`min-h-[40px] rounded-xl px-2 text-xs font-semibold ${
               tab === t.key
                 ? "bg-[var(--surface)] text-[var(--text)] shadow-xs"
                 : "text-[var(--muted)]"
@@ -585,6 +650,113 @@ export function AdminPage() {
           </button>
         ))}
       </div>
+
+      {/* TAB 0: ADMIN MODERATION FOR VISITOR CONTRIBUTIONS */}
+      {tab === "submissions" && (
+        <section className="space-y-4 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="flex items-center gap-2 text-base font-bold text-[var(--text)]">
+                <Inbox className="h-4.5 w-4.5 text-[var(--accent)]" />
+                Pending Student Contributions
+              </h2>
+              <p className="text-xs text-[var(--muted)]">
+                Visitor submissions stay hidden from students until you inspect and click Approve & Publish.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => void loadSubmissions()}
+              className="min-h-[36px] rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 text-xs font-semibold text-[var(--text)]"
+            >
+              Refresh Queue
+            </button>
+          </div>
+
+          {submissions.filter((s) => s.status === "pending").length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface-2)] p-7 text-center text-xs text-[var(--muted)]">
+              No pending student contributions right now.
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {submissions
+                .filter((s) => s.status === "pending")
+                .map((sub) => (
+                  <div
+                    key={sub.id}
+                    className="rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-4"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="rounded-md bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-bold text-[var(--accent-soft-text)]">
+                            {sub.courseCode}
+                          </span>
+                          <span className="rounded-md bg-[var(--surface)] px-2 py-0.5 text-[11px] font-semibold text-[var(--text)]">
+                            {sub.category.replace("_", " ")}
+                          </span>
+                          <span className="text-[11px] text-[var(--muted)]">
+                            {sub.program} · {sub.level} · {sub.semester}
+                            {sub.yearOrTerm ? ` · ${sub.yearOrTerm}` : ""}
+                          </span>
+                        </div>
+                        <h3 className="mt-1.5 text-sm font-bold text-[var(--text)]">
+                          {sub.title}
+                        </h3>
+                        <p className="mt-0.5 text-xs text-[var(--muted)]">
+                          Course: {sub.courseTitle}
+                          {sub.contributorName
+                            ? ` · Contributed by ${sub.contributorName}`
+                            : ""}
+                        </p>
+                        {sub.contributorNote && (
+                          <p className="mt-1 text-xs italic text-[var(--muted)]">
+                            “{sub.contributorNote}”
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        {(sub.previewUrl || sub.driveUrl) && (
+                          <a
+                            href={sub.previewUrl || sub.driveUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex min-h-[36px] items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--text)]"
+                          >
+                            Inspect <ExternalLink className="h-3.5 w-3.5" />
+                          </a>
+                        )}
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() =>
+                            void handleModerateSubmission(sub.id, "approve")
+                          }
+                          className="inline-flex min-h-[36px] items-center gap-1 rounded-xl bg-[var(--accent)] px-3.5 text-xs font-semibold text-[var(--accent-fg)]"
+                        >
+                          <Check className="h-3.5 w-3.5" />
+                          Approve & Publish
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() =>
+                            void handleModerateSubmission(sub.id, "reject")
+                          }
+                          className="inline-flex min-h-[36px] items-center gap-1 rounded-xl border border-rose-300 bg-[var(--surface)] px-3 text-xs font-semibold text-rose-600"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                          Reject
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+            </div>
+          )}
+        </section>
+      )}
 
       {/* TAB 1: UPLOAD & RESOURCES */}
       {tab === "materials" && (
@@ -735,7 +907,7 @@ export function AdminPage() {
             </div>
 
             <div className="space-y-2">
-              {filteredResources.map((r) => {
+              {filteredResources.slice(0, 60).map((r) => {
                 const c = catalog.courses.find((x) => x.id === r.courseId);
                 return (
                   <div
@@ -836,7 +1008,7 @@ export function AdminPage() {
                 type="text"
                 value={courseCode}
                 onChange={(e) => setCourseCode(e.target.value)}
-                placeholder="Course Code (e.g. CSC 301)"
+                placeholder="Course Code (e.g. CE 256)"
                 className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5 text-xs text-[var(--text)]"
               />
               <input
@@ -847,20 +1019,41 @@ export function AdminPage() {
                 placeholder="Course Title"
                 className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5 text-xs text-[var(--text)]"
               />
-              <input
-                type="text"
-                value={courseDept}
-                onChange={(e) => setCourseDept(e.target.value)}
-                placeholder="Department"
-                className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5 text-xs text-[var(--text)]"
-              />
-              <input
-                type="text"
-                value={courseLevel}
-                onChange={(e) => setCourseLevel(e.target.value)}
-                placeholder="Level (e.g. 300 Level)"
-                className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5 text-xs text-[var(--text)]"
-              />
+              <select
+                value={courseProgram}
+                onChange={(e) => setCourseProgram(e.target.value)}
+                className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5 text-xs font-semibold text-[var(--text)]"
+              >
+                {UMAT_PROGRAMS.map((p) => (
+                  <option key={p.code} value={p.code}>
+                    {p.code} — {p.name}
+                  </option>
+                ))}
+              </select>
+              <div className="grid grid-cols-2 gap-2">
+                <select
+                  value={courseLevel}
+                  onChange={(e) => setCourseLevel(e.target.value)}
+                  className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5 text-xs font-semibold text-[var(--text)]"
+                >
+                  {UMAT_LEVELS.map((l) => (
+                    <option key={l} value={l}>
+                      {l}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={courseSemester}
+                  onChange={(e) => setCourseSemester(e.target.value)}
+                  className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5 text-xs font-semibold text-[var(--text)]"
+                >
+                  {UMAT_SEMESTERS.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
             <input
               type="url"

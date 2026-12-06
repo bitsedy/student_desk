@@ -1,3 +1,18 @@
+export const UMAT_LEVELS = [
+  "Level 100",
+  "Level 200",
+  "Level 300",
+  "Level 400",
+] as const;
+
+export const UMAT_SEMESTERS = [
+  "First Semester",
+  "Second Semester",
+] as const;
+
+export type UmatLevel = (typeof UMAT_LEVELS)[number];
+export type UmatSemester = (typeof UMAT_SEMESTERS)[number];
+
 export type ResourceCategory =
   | "past_quiz"
   | "past_test"
@@ -15,6 +30,9 @@ export interface ResourceItem {
   title: string;
   category: ResourceCategory;
   yearOrTerm?: string;
+  year?: string;
+  semester?: UmatSemester;
+  level?: UmatLevel | string;
   description?: string;
   source: ResourceSource;
   driveUrl?: string;
@@ -25,6 +43,7 @@ export interface ResourceItem {
   fileName?: string;
   mimeType?: string;
   fileSize?: number;
+  contributedBy?: string;
   createdAt: string;
 }
 
@@ -33,6 +52,7 @@ export interface Course {
   code: string;
   title: string;
   department: string;
+  programs?: string[];
   level: string;
   semester?: string;
   description?: string;
@@ -42,6 +62,8 @@ export interface Course {
 }
 
 export interface CatalogData {
+  catalogVersion?: number;
+  rootDriveFolderUrl?: string;
   courses: Course[];
   resources: ResourceItem[];
   updatedAt: string;
@@ -50,6 +72,7 @@ export interface CatalogData {
 export type AccentKey = "teal" | "navy" | "emerald" | "amber" | "crimson";
 
 export interface LeaderBranding {
+  brandingVersion?: number;
   enabled: boolean;
   appName: string;
   appSubtitle: string;
@@ -62,6 +85,35 @@ export interface LeaderBranding {
   showNote: boolean;
   shortNote: string;
   updatedAt: string;
+}
+
+export interface ContributionSubmission {
+  id: string;
+  status: "pending" | "approved" | "rejected";
+  program: string;
+  level: string;
+  semester: string;
+  courseId?: string;
+  courseCode: string;
+  courseTitle: string;
+  title: string;
+  category: ResourceCategory;
+  yearOrTerm?: string;
+  description?: string;
+  source: ResourceSource;
+  rawUrl?: string;
+  driveUrl?: string;
+  driveFileId?: string;
+  previewUrl?: string;
+  downloadUrl?: string;
+  blobKey?: string;
+  fileName?: string;
+  mimeType?: string;
+  fileSize?: number;
+  contributorName?: string;
+  contributorNote?: string;
+  createdAt: string;
+  reviewedAt?: string;
 }
 
 export type StudyTechnique =
@@ -112,6 +164,9 @@ export interface StudySessionLog {
 
 export interface StudentProgress {
   selectedCourseIds: string[];
+  preferredProgram?: string;
+  preferredLevel?: string;
+  preferredSemester?: string;
   blocks: StudyBlock[];
   exams: ExamDate[];
   reviewQueue: ReviewItem[];

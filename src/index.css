@@ -114,6 +114,35 @@ h4 {
   outline-offset: 2px;
 }
 
+@keyframes sgdLogoStroke {
+  0% {
+    stroke-dashoffset: 0;
+  }
+  100% {
+    stroke-dashoffset: -224;
+  }
+}
+
+@keyframes sgdLogoBreathe {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(0.95);
+    opacity: 0.9;
+  }
+}
+
+.sgd-logo-stroke {
+  animation: sgdLogoStroke 1.35s linear infinite;
+}
+
+.sgd-logo-breathe {
+  animation: sgdLogoBreathe 1.8s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

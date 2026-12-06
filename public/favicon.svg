@@ -1,10 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
   <rect width="64" height="64" rx="16" fill="#0F766E"/>
-  <path d="M18 20C18 17.7909 19.7909 16 22 16H31V47H21C19.3431 47 18 45.6569 18 44V20Z" fill="#F8FAFC"/>
-  <path d="M46 20C46 17.7909 44.2091 16 42 16H33V47H43C44.6569 47 46 45.6569 46 44V20Z" fill="#CCFBF1"/>
-  <rect x="22" y="23" width="6" height="2.5" rx="1.25" fill="#0F766E"/>
-  <rect x="22" y="29" width="6" height="2.5" rx="1.25" fill="#0F766E"/>
-  <rect x="36" y="23" width="6" height="2.5" rx="1.25" fill="#0F766E"/>
-  <rect x="36" y="29" width="4.5" height="2.5" rx="1.25" fill="#0F766E"/>
-  <circle cx="46" cy="46" r="8" fill="#D97706" stroke="#0F766E" stroke-width="3"/>
+  <rect x="3" y="3" width="58" height="58" rx="13" stroke="#CCFBF1" stroke-opacity="0.22" stroke-width="1.5"/>
+  <!-- Classic shield & open academic folio -->
+  <path d="M16 21C16 18.7909 17.7909 17 20 17H30.5V46.5C27 44.3 22 44 18.5 45.2C17.05 45.7 16 44.6 16 43V21Z" fill="#F8FAFC"/>
+  <path d="M48 21C48 18.7909 46.2091 17 44 17H33.5V46.5C37 44.3 42 44 45.5 45.2C46.95 45.7 48 44.6 48 43V21Z" fill="#CCFBF1"/>
+  <!-- Crisp classic bookmark & spine rule -->
+  <path d="M32 15.5V47.5" stroke="#0F766E" stroke-width="2" stroke-linecap="round"/>
+  <path d="M38 17V27.5L41 25.2L44 27.5V17H38Z" fill="#D97706"/>
+  <!-- Minimal page lines -->
+  <path d="M20.5 24H26.5M20.5 30H26.5M20.5 36H24.5" stroke="#0F766E" stroke-width="2" stroke-linecap="round"/>
+  <path d="M37.5 32.5H43.5M37.5 38H41.5" stroke="#0F766E" stroke-width="2" stroke-linecap="round"/>
 </svg>

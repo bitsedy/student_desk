@@ -58,17 +58,19 @@ export function GlobalSearchModal() {
           (c) =>
             c.code.toLowerCase().includes(q) ||
             c.title.toLowerCase().includes(q) ||
-            c.department.toLowerCase().includes(q)
+            c.department.toLowerCase().includes(q) ||
+            c.level.toLowerCase().includes(q)
         )
-        .slice(0, 6),
+        .slice(0, 8),
       resources: catalog.resources
         .filter(
           (r) =>
             r.title.toLowerCase().includes(q) ||
             r.category.toLowerCase().includes(q) ||
+            (r.yearOrTerm || "").toLowerCase().includes(q) ||
             (r.description || "").toLowerCase().includes(q)
         )
-        .slice(0, 8),
+        .slice(0, 10),
     };
   }, [catalog.courses, catalog.resources, query]);
 
