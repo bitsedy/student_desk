@@ -48,7 +48,7 @@ export default async (req: Request) => {
     await webpush.sendNotification(
       subscription as webpush.PushSubscription,
       JSON.stringify({
-        title: body.title || "Student Guide Desk",
+        title: body.title || "AskOliver",
         body:
           body.message ||
           "Push reminders are live. Stay consistent with your next study block!",

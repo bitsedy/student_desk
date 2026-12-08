@@ -15,6 +15,7 @@ import {
   UserRound,
   X,
 } from "lucide-react";
+import { toast } from "sonner";
 import {
   UMAT_LEVELS,
   UMAT_SEMESTERS,
@@ -26,16 +27,15 @@ import {
 } from "../../shared/types";
 import { UMAT_PROGRAMS } from "../../shared/umatPrograms";
 import { useApp } from "../context/AppContext";
+import { cn } from "../lib/format";
 import { fileToBase64 } from "../lib/files";
 import { LogoLoader } from "../components/common/BrandMark";
-import {
-  loadSessionPasskey,
-  saveSessionPasskey,
-} from "../lib/storage";
+import { loadSessionPasskey, saveSessionPasskey } from "../lib/storage";
 import {
   LeaderAttributionCard,
   LeaderInitiativePill,
 } from "../components/common/LeaderBrandingView";
+import { SelectField } from "../components/ui/SelectField";
 
 interface VerifyStatus {
   usingDefaultPasskey: boolean;
@@ -112,6 +112,12 @@ export function AdminPage() {
     }
   }, [catalog.courses, resCourseId]);
 
+  const notifyResult = (msg: string, isError = false) => {
+    setFeedback(msg);
+    if (isError) toast.error(msg);
+    else toast.success(msg);
+  };
+
   const verifyKey = async (keyToVerify: string) => {
     setBusy(true);
     setAuthError(null);
@@ -157,6 +163,11 @@ export function AdminPage() {
     }
   };
 
+  const adminHeaders = {
+    "Content-Type": "application/json",
+    "x-admin-passkey": passkey,
+  };
+
   const handleModerateSubmission = async (
     id: string,
     action: "approve" | "reject"
@@ -175,12 +186,12 @@ export function AdminPage() {
         contributions?: ContributionSubmission[];
       };
       if (!res.ok) {
-        setFeedback(data.error || "Moderation action failed.");
+        notifyResult(data.error || "Moderation action failed.", true);
         return;
       }
       if (data.catalog) setCatalogDirect(data.catalog);
       if (data.contributions) setSubmissions(data.contributions);
-      setFeedback(
+      notifyResult(
         action === "approve"
           ? "Submission approved and published live to students."
           : "Submission rejected and removed."
@@ -195,11 +206,6 @@ export function AdminPage() {
       void verifyKey(passkey);
     }
   }, [passkey, unlocked]);
-
-  const adminHeaders = {
-    "Content-Type": "application/json",
-    "x-admin-passkey": passkey,
-  };
 
   const handleCreateCourse = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -227,7 +233,7 @@ export function AdminPage() {
         catalog?: CatalogData;
       };
       if (!res.ok) {
-        setFeedback(data.error || "Failed to save course.");
+        notifyResult(data.error || "Failed to save course.", true);
         return;
       }
       if (data.catalog) setCatalogDirect(data.catalog);
@@ -236,7 +242,7 @@ export function AdminPage() {
       setCourseTitle("");
       setCourseDesc("");
       setCourseDriveUrl("");
-      setFeedback("Course saved successfully.");
+      notifyResult("Course saved successfully.");
     } finally {
       setBusy(false);
     }
@@ -255,7 +261,7 @@ export function AdminPage() {
       const data = (await res.json()) as { catalog?: CatalogData };
       if (res.ok && data.catalog) {
         setCatalogDirect(data.catalog);
-        setFeedback("Course removed.");
+        notifyResult("Course removed.");
       }
     } finally {
       setBusy(false);
@@ -281,12 +287,12 @@ export function AdminPage() {
         catalog?: CatalogData;
       };
       if (!res.ok) {
-        setFeedback(data.error || "Drive folder attach failed.");
+        notifyResult(data.error || "Drive folder attach failed.", true);
         return;
       }
       if (data.catalog) setCatalogDirect(data.catalog);
       setImportFolderUrl("");
-      setFeedback(data.message || "Google Drive folder attached.");
+      notifyResult(data.message || "Google Drive folder attached.");
     } finally {
       setBusy(false);
     }
@@ -330,7 +336,7 @@ export function AdminPage() {
     try {
       const { ok, data: uploadData } = await uploadAdminFile(file, "resource");
       if (!ok || !uploadData.blobKey) {
-        setFeedback(uploadData.error || "Upload failed.");
+        notifyResult(uploadData.error || "Upload failed.", true);
         return;
       }
 
@@ -357,13 +363,13 @@ export function AdminPage() {
         catalog?: CatalogData;
       };
       if (!saveRes.ok) {
-        setFeedback(saveData.error || "Could not attach uploaded file.");
+        notifyResult(saveData.error || "Could not attach uploaded file.", true);
         return;
       }
       if (saveData.catalog) setCatalogDirect(saveData.catalog);
       setResTitle("");
       setResDesc("");
-      setFeedback(`Uploaded "${file.name}" directly to Student Guide Desk.`);
+      notifyResult(`Uploaded "${file.name}" directly to AskOliver.`);
     } finally {
       e.target.value = "";
       setBusy(false);
@@ -393,14 +399,14 @@ export function AdminPage() {
         catalog?: CatalogData;
       };
       if (!res.ok) {
-        setFeedback(data.error || "Could not add link.");
+        notifyResult(data.error || "Could not add link.", true);
         return;
       }
       if (data.catalog) setCatalogDirect(data.catalog);
       setResTitle("");
       setResLinkUrl("");
       setResDesc("");
-      setFeedback("Resource link saved.");
+      notifyResult("Resource link saved.");
     } finally {
       setBusy(false);
     }
@@ -444,7 +450,7 @@ export function AdminPage() {
       }
       setCatalogDirect(latestCatalog);
       setBulkLinksText("");
-      setFeedback(`Added ${added} Google Drive resource(s).`);
+      notifyResult(`Added ${added} Google Drive resource(s).`);
     } finally {
       setBusy(false);
     }
@@ -463,7 +469,7 @@ export function AdminPage() {
       const data = (await res.json()) as { catalog?: CatalogData };
       if (res.ok && data.catalog) {
         setCatalogDirect(data.catalog);
-        setFeedback("Resource deleted.");
+        notifyResult("Resource deleted.");
       }
     } finally {
       setBusy(false);
@@ -481,7 +487,7 @@ export function AdminPage() {
     try {
       const { ok, data } = await uploadAdminFile(file, purpose);
       if (!ok || !data.url) {
-        setFeedback(data.error || "Image upload failed.");
+        notifyResult(data.error || "Image upload failed.", true);
         return;
       }
       setBrandDraft((prev) => ({
@@ -489,7 +495,7 @@ export function AdminPage() {
         [purpose === "branding_portrait" ? "portraitUrl" : "emblemUrl"]:
           data.url!,
       }));
-      setFeedback("Image uploaded. Click Save Leader Branding to publish.");
+      notifyResult("Image uploaded. Click Save Leader Branding to publish.");
     } finally {
       e.target.value = "";
       setBusy(false);
@@ -509,9 +515,9 @@ export function AdminPage() {
       const data = (await res.json()) as { branding?: LeaderBranding };
       if (res.ok && data.branding) {
         setBrandingDirect(data.branding);
-        setFeedback("Leader branding published across the app.");
+        notifyResult("Leader branding published across the app.");
       } else {
-        setFeedback("Could not update branding.");
+        notifyResult("Could not update branding.", true);
       }
     } finally {
       setBusy(false);
@@ -522,15 +528,16 @@ export function AdminPage() {
     return (
       <div className="mx-auto max-w-md rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6">
         <div className="flex items-center gap-3">
-          <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent-soft-text)]">
+          <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent-soft-text)]">
             <Lock className="h-5 w-5" />
           </span>
-          <div>
+          <div className="min-w-0">
             <h1 className="text-xl font-extrabold text-[var(--text)]">
               Admin Desk
             </h1>
             <p className="text-xs text-[var(--muted)]">
-              Students never sign in. Only admins unlock this desk to upload files or update branding.
+              Students never sign in. Only admins unlock this desk to upload
+              files or update branding.
             </p>
           </div>
         </div>
@@ -554,24 +561,28 @@ export function AdminPage() {
             value={passInput}
             onChange={(e) => setPassInput(e.target.value)}
             placeholder="Enter admin passkey..."
-            className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm text-[var(--text)]"
+            className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3.5 text-sm text-[var(--text)] placeholder:text-[var(--muted)] focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
           />
           {authError && (
-            <p className="text-xs font-semibold text-rose-600">{authError}</p>
+            <p className="text-xs font-semibold text-[var(--danger-text)]">
+              {authError}
+            </p>
           )}
           <button
             type="submit"
             disabled={busy || !passInput.trim()}
-            className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--accent-fg)] disabled:opacity-50"
+            className="pressable inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--accent-fg)] disabled:cursor-not-allowed disabled:bg-[var(--disabled-bg)] disabled:text-[var(--disabled-text)]"
           >
             <KeyRound className="h-4 w-4" />
             Unlock Admin Desk
           </button>
         </form>
 
-        <p className="mt-4 text-xs text-[var(--muted)]">
+        <p className="mt-4 text-xs leading-relaxed text-[var(--muted)]">
           Local starter passkey when <code>ADMIN_PASSKEY</code> env var is unset:{" "}
-          <code>student-desk-admin</code>
+          <code className="rounded bg-[var(--surface-2)] px-1.5 py-0.5 text-[var(--text)]">
+            student-desk-admin
+          </code>
         </p>
       </div>
     );
@@ -583,16 +594,17 @@ export function AdminPage() {
       : catalog.resources.filter((r) => r.courseId === filterCourseId);
 
   return (
-    <div className="space-y-5">
+    <div className="min-w-0 space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 items-center gap-3">
           {busy && <LogoLoader size="sm" />}
-          <div>
+          <div className="min-w-0">
             <h1 className="text-2xl font-extrabold text-[var(--text)]">
               Admin Desk
             </h1>
             <p className="mt-0.5 text-sm text-[var(--muted)]">
-              Review student contributions, upload papers & quizzes, link Drive, and manage leader branding.
+              Review student contributions, upload papers & quizzes, link Drive,
+              and manage leader branding.
             </p>
           </div>
         </div>
@@ -603,21 +615,22 @@ export function AdminPage() {
             setPasskey("");
             setUnlocked(false);
           }}
-          className="min-h-[38px] rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--muted)]"
+          className="pressable min-h-[44px] rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 text-xs font-semibold text-[var(--muted)] hover:border-[var(--accent)] hover:text-[var(--text)]"
         >
           Lock Admin
         </button>
       </div>
 
       {status?.usingDefaultPasskey && (
-        <div className="rounded-2xl border border-[var(--border)] bg-[var(--highlight-soft)] p-3.5 text-xs text-[var(--text)]">
+        <div className="rounded-2xl border border-[var(--border)] bg-[var(--warning-soft)] p-3.5 text-xs text-[var(--warning-text)]">
           <strong>Security reminder:</strong> Set a custom{" "}
-          <code>ADMIN_PASSKEY</code> environment variable in Netlify before sharing this site publicly.
+          <code>ADMIN_PASSKEY</code> environment variable in Netlify before
+          sharing this site publicly.
         </div>
       )}
 
       {feedback && (
-        <div className="rounded-2xl border border-[var(--accent)] bg-[var(--accent-soft)] px-4 py-3 text-xs font-semibold text-[var(--accent-soft-text)]">
+        <div className="rounded-2xl border border-[var(--accent)] bg-[var(--accent-soft)] px-4 py-3 text-xs font-semibold text-[var(--accent-soft-text)] [overflow-wrap:anywhere]">
           {feedback}
         </div>
       )}
@@ -640,11 +653,12 @@ export function AdminPage() {
             key={t.key}
             type="button"
             onClick={() => setTab(t.key as typeof tab)}
-            className={`min-h-[40px] rounded-xl px-2 text-xs font-semibold ${
+            className={cn(
+              "pressable min-h-[44px] rounded-xl px-2 text-xs font-semibold",
               tab === t.key
                 ? "bg-[var(--surface)] text-[var(--text)] shadow-xs"
-                : "text-[var(--muted)]"
-            }`}
+                : "text-[var(--muted)] hover:text-[var(--text)]"
+            )}
           >
             {t.label}
           </button>
@@ -655,19 +669,20 @@ export function AdminPage() {
       {tab === "submissions" && (
         <section className="space-y-4 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
+            <div className="min-w-0">
               <h2 className="flex items-center gap-2 text-base font-bold text-[var(--text)]">
-                <Inbox className="h-4.5 w-4.5 text-[var(--accent)]" />
+                <Inbox className="h-4.5 w-4.5 shrink-0 text-[var(--accent)]" />
                 Pending Student Contributions
               </h2>
               <p className="text-xs text-[var(--muted)]">
-                Visitor submissions stay hidden from students until you inspect and click Approve & Publish.
+                Visitor submissions stay hidden from students until you inspect
+                and click Approve & Publish.
               </p>
             </div>
             <button
               type="button"
               onClick={() => void loadSubmissions()}
-              className="min-h-[36px] rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 text-xs font-semibold text-[var(--text)]"
+              className="pressable min-h-[40px] rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3.5 text-xs font-semibold text-[var(--text)] hover:border-[var(--accent)]"
             >
               Refresh Queue
             </button>
@@ -687,7 +702,7 @@ export function AdminPage() {
                     className="rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-4"
                   >
                     <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div className="min-w-0">
+                      <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span className="rounded-md bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-bold text-[var(--accent-soft-text)]">
                             {sub.courseCode}
@@ -700,29 +715,29 @@ export function AdminPage() {
                             {sub.yearOrTerm ? ` · ${sub.yearOrTerm}` : ""}
                           </span>
                         </div>
-                        <h3 className="mt-1.5 text-sm font-bold text-[var(--text)]">
+                        <h3 className="mt-1.5 text-sm font-bold text-[var(--text)] [overflow-wrap:anywhere]">
                           {sub.title}
                         </h3>
-                        <p className="mt-0.5 text-xs text-[var(--muted)]">
+                        <p className="mt-0.5 text-xs text-[var(--muted)] [overflow-wrap:anywhere]">
                           Course: {sub.courseTitle}
                           {sub.contributorName
                             ? ` · Contributed by ${sub.contributorName}`
                             : ""}
                         </p>
                         {sub.contributorNote && (
-                          <p className="mt-1 text-xs italic text-[var(--muted)]">
+                          <p className="mt-1 text-xs italic text-[var(--muted)] [overflow-wrap:anywhere]">
                             “{sub.contributorNote}”
                           </p>
                         )}
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex shrink-0 flex-wrap items-center gap-2">
                         {(sub.previewUrl || sub.driveUrl) && (
                           <a
                             href={sub.previewUrl || sub.driveUrl}
                             target="_blank"
                             rel="noreferrer"
-                            className="inline-flex min-h-[36px] items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--text)]"
+                            className="pressable inline-flex min-h-[40px] items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--text)]"
                           >
                             Inspect <ExternalLink className="h-3.5 w-3.5" />
                           </a>
@@ -733,7 +748,7 @@ export function AdminPage() {
                           onClick={() =>
                             void handleModerateSubmission(sub.id, "approve")
                           }
-                          className="inline-flex min-h-[36px] items-center gap-1 rounded-xl bg-[var(--accent)] px-3.5 text-xs font-semibold text-[var(--accent-fg)]"
+                          className="pressable inline-flex min-h-[40px] items-center gap-1 rounded-xl bg-[var(--accent)] px-3.5 text-xs font-semibold text-[var(--accent-fg)]"
                         >
                           <Check className="h-3.5 w-3.5" />
                           Approve & Publish
@@ -744,7 +759,7 @@ export function AdminPage() {
                           onClick={() =>
                             void handleModerateSubmission(sub.id, "reject")
                           }
-                          className="inline-flex min-h-[36px] items-center gap-1 rounded-xl border border-rose-300 bg-[var(--surface)] px-3 text-xs font-semibold text-rose-600"
+                          className="pressable inline-flex min-h-[40px] items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--danger-soft)] px-3 text-xs font-semibold text-[var(--danger-text)]"
                         >
                           <X className="h-3.5 w-3.5" />
                           Reject
@@ -768,24 +783,24 @@ export function AdminPage() {
             </h2>
 
             <div className="grid gap-3 sm:grid-cols-3">
-              <select
+              <SelectField
+                aria-label="Select course"
                 value={resCourseId}
                 onChange={(e) => setResCourseId(e.target.value)}
-                className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5 text-xs font-semibold text-[var(--text)]"
               >
                 {catalog.courses.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.code} — {c.title}
                   </option>
                 ))}
-              </select>
+              </SelectField>
 
-              <select
+              <SelectField
+                aria-label="Select category"
                 value={resCategory}
                 onChange={(e) =>
                   setResCategory(e.target.value as ResourceCategory)
                 }
-                className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5 text-xs font-semibold text-[var(--text)]"
               >
                 <option value="past_quiz">Past Quiz</option>
                 <option value="past_test">Past Test / CA</option>
@@ -793,14 +808,14 @@ export function AdminPage() {
                 <option value="handout">Course Handout</option>
                 <option value="ppt">PowerPoint / Slides</option>
                 <option value="project">Project Presentation</option>
-              </select>
+              </SelectField>
 
               <input
                 type="text"
                 value={resYear}
                 onChange={(e) => setResYear(e.target.value)}
                 placeholder="Year / Term (e.g. 2025)"
-                className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5 text-xs text-[var(--text)]"
+                className="h-11 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3.5 text-xs text-[var(--text)] placeholder:text-[var(--muted)]"
               />
             </div>
 
@@ -810,25 +825,27 @@ export function AdminPage() {
                 value={resTitle}
                 onChange={(e) => setResTitle(e.target.value)}
                 placeholder="Title (optional for direct file upload)"
-                className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5 text-xs text-[var(--text)]"
+                className="h-11 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3.5 text-xs text-[var(--text)] placeholder:text-[var(--muted)]"
               />
               <input
                 type="text"
                 value={resDesc}
                 onChange={(e) => setResDesc(e.target.value)}
                 placeholder="Short description..."
-                className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5 text-xs text-[var(--text)]"
+                className="h-11 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3.5 text-xs text-[var(--text)] placeholder:text-[var(--muted)]"
               />
             </div>
 
             {/* Direct Upload Zone */}
-            <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-[var(--border)] bg-[var(--surface-2)] p-5 text-center hover:border-[var(--accent)]">
+            <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-[var(--border)] bg-[var(--surface-2)] p-5 text-center transition-colors hover:border-[var(--accent)]">
               <Upload className="h-6 w-6 text-[var(--accent)]" />
               <span className="text-xs font-bold text-[var(--text)]">
-                Direct Upload File Into Site (PDF, PPT, PPTX, DOC, DOCX, TXT, Image — max 4 MB)
+                Direct Upload File Into Site (PDF, PPT, PPTX, DOC, DOCX, TXT,
+                Image — max 4 MB)
               </span>
               <span className="text-[11px] text-[var(--muted)]">
-                Stored in Netlify Blobs for immediate student access & offline pinning
+                Stored in Netlify Blobs for immediate student access & offline
+                pinning
               </span>
               <input
                 type="file"
@@ -849,12 +866,12 @@ export function AdminPage() {
                 value={resLinkUrl}
                 onChange={(e) => setResLinkUrl(e.target.value)}
                 placeholder="Or paste Google Drive file / Slides / Docs link..."
-                className="flex-1 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5 text-xs text-[var(--text)]"
+                className="h-11 flex-1 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3.5 text-xs text-[var(--text)] placeholder:text-[var(--muted)]"
               />
               <button
                 type="submit"
                 disabled={busy || !resLinkUrl.trim()}
-                className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--accent-fg)] disabled:opacity-50"
+                className="pressable inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--accent-fg)] disabled:cursor-not-allowed disabled:bg-[var(--disabled-bg)] disabled:text-[var(--disabled-text)]"
               >
                 <Link2 className="h-4 w-4" />
                 Save Drive Link
@@ -878,7 +895,7 @@ export function AdminPage() {
                   type="button"
                   disabled={busy || !bulkLinksText.trim()}
                   onClick={() => void handleBulkAddLinks()}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-4 text-xs font-semibold text-[var(--text)]"
+                  className="pressable inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-4 text-xs font-semibold text-[var(--text)] disabled:cursor-not-allowed disabled:bg-[var(--disabled-bg)] disabled:text-[var(--disabled-text)]"
                 >
                   <Plus className="h-4 w-4" /> Import Links
                 </button>
@@ -890,20 +907,22 @@ export function AdminPage() {
           <section className="space-y-3 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-bold text-[var(--text)]">
-                Published Resources ({filteredResources.length})
+                Published Resources ({filteredResources.length.toLocaleString()})
               </h3>
-              <select
-                value={filterCourseId}
-                onChange={(e) => setFilterCourseId(e.target.value)}
-                className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-1.5 text-xs font-semibold text-[var(--text)]"
-              >
-                <option value="ALL">All Courses</option>
-                {catalog.courses.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.code}
-                  </option>
-                ))}
-              </select>
+              <div className="w-full sm:w-56">
+                <SelectField
+                  aria-label="Filter resources by course"
+                  value={filterCourseId}
+                  onChange={(e) => setFilterCourseId(e.target.value)}
+                >
+                  <option value="ALL">All Courses</option>
+                  {catalog.courses.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.code}
+                    </option>
+                  ))}
+                </SelectField>
+              </div>
             </div>
 
             <div className="space-y-2">
@@ -912,10 +931,10 @@ export function AdminPage() {
                 return (
                   <div
                     key={r.id}
-                    className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3.5 py-2.5"
+                    className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3.5 py-2.5"
                   >
-                    <div className="min-w-0">
-                      <p className="truncate text-xs font-bold text-[var(--text)]">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-bold text-[var(--text)] [overflow-wrap:anywhere]">
                         {r.title}
                       </p>
                       <p className="text-[11px] text-[var(--muted)]">
@@ -925,7 +944,7 @@ export function AdminPage() {
                     <button
                       type="button"
                       onClick={() => void handleDeleteResource(r.id)}
-                      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[var(--muted)] hover:text-rose-600"
+                      className="pressable inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[var(--muted)] hover:bg-[var(--surface)] hover:text-[var(--danger-text)]"
                       aria-label="Delete resource"
                     >
                       <Trash2 className="h-4 w-4" />
@@ -947,32 +966,34 @@ export function AdminPage() {
               Connect Public Google Drive Folder to a Course
             </h2>
             <p className="text-xs text-[var(--muted)]">
-              Share your Drive folder with <strong>Anyone with the link can view</strong> and paste its URL below.
+              Share your Drive folder with{" "}
+              <strong>Anyone with the link can view</strong> and paste its URL
+              below.
             </p>
             <div className="grid gap-3 sm:grid-cols-2">
-              <select
+              <SelectField
+                aria-label="Course for Drive import"
                 value={importCourseId}
                 onChange={(e) => setImportCourseId(e.target.value)}
-                className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5 text-xs font-semibold text-[var(--text)]"
               >
                 {catalog.courses.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.code} — {c.title}
                   </option>
                 ))}
-              </select>
+              </SelectField>
 
-              <select
+              <SelectField
+                aria-label="Default category for imported files"
                 value={importDefaultCat}
                 onChange={(e) =>
                   setImportDefaultCat(e.target.value as ResourceCategory)
                 }
-                className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5 text-xs font-semibold text-[var(--text)]"
               >
                 <option value="handout">Default: Handout</option>
                 <option value="past_exam">Default: Past Exam</option>
                 <option value="ppt">Default: PPT Slides</option>
-              </select>
+              </SelectField>
             </div>
             <div className="flex flex-col gap-2.5 sm:flex-row">
               <input
@@ -980,13 +1001,13 @@ export function AdminPage() {
                 value={importFolderUrl}
                 onChange={(e) => setImportFolderUrl(e.target.value)}
                 placeholder="https://drive.google.com/drive/folders/..."
-                className="flex-1 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5 text-xs text-[var(--text)]"
+                className="h-11 flex-1 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3.5 text-xs text-[var(--text)]"
               />
               <button
                 type="button"
                 disabled={busy || !importFolderUrl.trim()}
                 onClick={() => void handleImportDriveFolder()}
-                className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--accent-fg)] disabled:opacity-50"
+                className="pressable inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--accent-fg)] disabled:cursor-not-allowed disabled:bg-[var(--disabled-bg)] disabled:text-[var(--disabled-text)]"
               >
                 <FolderPlus className="h-4 w-4" />
                 Attach / Index Folder
@@ -1009,7 +1030,7 @@ export function AdminPage() {
                 value={courseCode}
                 onChange={(e) => setCourseCode(e.target.value)}
                 placeholder="Course Code (e.g. CE 256)"
-                className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5 text-xs text-[var(--text)]"
+                className="h-11 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3.5 text-xs text-[var(--text)]"
               />
               <input
                 required
@@ -1017,42 +1038,42 @@ export function AdminPage() {
                 value={courseTitle}
                 onChange={(e) => setCourseTitle(e.target.value)}
                 placeholder="Course Title"
-                className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5 text-xs text-[var(--text)]"
+                className="h-11 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3.5 text-xs text-[var(--text)]"
               />
-              <select
+              <SelectField
+                aria-label="Course programme"
                 value={courseProgram}
                 onChange={(e) => setCourseProgram(e.target.value)}
-                className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5 text-xs font-semibold text-[var(--text)]"
               >
                 {UMAT_PROGRAMS.map((p) => (
                   <option key={p.code} value={p.code}>
                     {p.code} — {p.name}
                   </option>
                 ))}
-              </select>
+              </SelectField>
               <div className="grid grid-cols-2 gap-2">
-                <select
+                <SelectField
+                  aria-label="Course level"
                   value={courseLevel}
                   onChange={(e) => setCourseLevel(e.target.value)}
-                  className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5 text-xs font-semibold text-[var(--text)]"
                 >
                   {UMAT_LEVELS.map((l) => (
                     <option key={l} value={l}>
                       {l}
                     </option>
                   ))}
-                </select>
-                <select
+                </SelectField>
+                <SelectField
+                  aria-label="Course semester"
                   value={courseSemester}
                   onChange={(e) => setCourseSemester(e.target.value)}
-                  className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5 text-xs font-semibold text-[var(--text)]"
                 >
                   {UMAT_SEMESTERS.map((s) => (
                     <option key={s} value={s}>
                       {s}
                     </option>
                   ))}
-                </select>
+                </SelectField>
               </div>
             </div>
             <input
@@ -1060,19 +1081,19 @@ export function AdminPage() {
               value={courseDriveUrl}
               onChange={(e) => setCourseDriveUrl(e.target.value)}
               placeholder="Optional Google Drive Folder URL..."
-              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5 text-xs text-[var(--text)]"
+              className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3.5 text-xs text-[var(--text)]"
             />
             <input
               type="text"
               value={courseDesc}
               onChange={(e) => setCourseDesc(e.target.value)}
               placeholder="Brief course summary..."
-              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5 text-xs text-[var(--text)]"
+              className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3.5 text-xs text-[var(--text)]"
             />
             <button
               type="submit"
               disabled={busy}
-              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--accent-fg)]"
+              className="pressable inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[var(--accent)] px-5 text-xs font-semibold text-[var(--accent-fg)]"
             >
               <Plus className="h-4 w-4" /> Save Course
             </button>
@@ -1081,15 +1102,15 @@ export function AdminPage() {
           {/* Existing Courses */}
           <section className="space-y-2 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5">
             <h3 className="text-sm font-bold text-[var(--text)]">
-              Courses ({catalog.courses.length})
+              Courses ({catalog.courses.length.toLocaleString()})
             </h3>
             {catalog.courses.map((c) => (
               <div
                 key={c.id}
-                className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3.5 py-2.5"
+                className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3.5 py-2.5"
               >
-                <div className="min-w-0">
-                  <p className="truncate text-xs font-bold text-[var(--text)]">
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-bold text-[var(--text)] [overflow-wrap:anywhere]">
                     {c.code} — {c.title}
                   </p>
                   <p className="text-[11px] text-[var(--muted)]">
@@ -1100,7 +1121,7 @@ export function AdminPage() {
                 <button
                   type="button"
                   onClick={() => void handleDeleteCourse(c.id)}
-                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[var(--muted)] hover:text-rose-600"
+                  className="pressable inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[var(--muted)] hover:bg-[var(--surface)] hover:text-[var(--danger-text)]"
                   aria-label={`Delete ${c.code}`}
                 >
                   <Trash2 className="h-4 w-4" />
@@ -1119,15 +1140,17 @@ export function AdminPage() {
             className="space-y-4 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
+              <div className="min-w-0">
                 <h2 className="text-base font-bold text-[var(--text)]">
                   Leader & Initiative Branding
                 </h2>
                 <p className="text-xs text-[var(--muted)]">
-                  Keep the Student Guide Desk app identity distinct while clearly displaying his photo and personal emblem as the initiative behind it.
+                  Keep the AskOliver app identity crisp while clearly displaying
+                  Oliver Opoku Bempah&apos;s photo and personal emblem as the
+                  initiative behind it.
                 </p>
               </div>
-              <label className="inline-flex items-center gap-2 text-xs font-semibold text-[var(--text)]">
+              <label className="inline-flex min-h-[36px] items-center gap-2 text-xs font-semibold text-[var(--text)]">
                 <input
                   type="checkbox"
                   checked={brandDraft.enabled}
@@ -1155,7 +1178,7 @@ export function AdminPage() {
                     }))
                   }
                   placeholder="An Initiative of"
-                  className="mt-1 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5 text-xs text-[var(--text)]"
+                  className="mt-1 h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3.5 text-xs text-[var(--text)]"
                 />
               </div>
 
@@ -1169,8 +1192,8 @@ export function AdminPage() {
                   onChange={(e) =>
                     setBrandDraft((p) => ({ ...p, leaderName: e.target.value }))
                   }
-                  placeholder="Hon. [Full Name]"
-                  className="mt-1 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5 text-xs text-[var(--text)]"
+                  placeholder="Oliver Opoku Bempah"
+                  className="mt-1 h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3.5 text-xs text-[var(--text)]"
                 />
               </div>
 
@@ -1184,8 +1207,8 @@ export function AdminPage() {
                   onChange={(e) =>
                     setBrandDraft((p) => ({ ...p, leaderRole: e.target.value }))
                   }
-                  placeholder="Student Academic Support Initiative"
-                  className="mt-1 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5 text-xs text-[var(--text)]"
+                  placeholder="UMaT Student Academic Support Initiative"
+                  className="mt-1 h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3.5 text-xs text-[var(--text)]"
                 />
               </div>
 
@@ -1199,20 +1222,20 @@ export function AdminPage() {
                   onChange={(e) =>
                     setBrandDraft((p) => ({ ...p, appName: e.target.value }))
                   }
-                  className="mt-1 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5 text-xs text-[var(--text)]"
+                  className="mt-1 h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3.5 text-xs text-[var(--text)]"
                 />
               </div>
             </div>
 
             {/* Portrait & Personal Emblem Uploads */}
             <div className="grid gap-4 sm:grid-cols-2">
-              <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-4 space-y-2.5">
-                <div className="flex items-center justify-between">
+              <div className="space-y-2.5 rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-4">
+                <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--text)]">
                     <UserRound className="h-4 w-4 text-[var(--accent)]" />
                     Leader Portrait Photo
                   </span>
-                  <label className="cursor-pointer rounded-lg bg-[var(--surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--accent)] border border-[var(--border)]">
+                  <label className="pressable inline-flex min-h-[36px] cursor-pointer items-center rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-[11px] font-semibold text-[var(--accent)]">
                     Upload Photo
                     <input
                       type="file"
@@ -1234,17 +1257,17 @@ export function AdminPage() {
                     }))
                   }
                   placeholder="Or paste photo URL..."
-                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs text-[var(--text)]"
+                  className="h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-xs text-[var(--text)]"
                 />
               </div>
 
-              <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-4 space-y-2.5">
-                <div className="flex items-center justify-between">
+              <div className="space-y-2.5 rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-4">
+                <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--text)]">
                     <Award className="h-4 w-4 text-[var(--accent)]" />
                     Leader Personal Emblem / Logo
                   </span>
-                  <label className="cursor-pointer rounded-lg bg-[var(--surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--accent)] border border-[var(--border)]">
+                  <label className="pressable inline-flex min-h-[36px] cursor-pointer items-center rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-[11px] font-semibold text-[var(--accent)]">
                     Upload Emblem
                     <input
                       type="file"
@@ -1263,7 +1286,7 @@ export function AdminPage() {
                     setBrandDraft((p) => ({ ...p, emblemUrl: e.target.value }))
                   }
                   placeholder="Or paste emblem URL..."
-                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs text-[var(--text)]"
+                  className="h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-xs text-[var(--text)]"
                 />
               </div>
             </div>
@@ -1281,11 +1304,12 @@ export function AdminPage() {
                     onClick={() =>
                       setBrandDraft((p) => ({ ...p, accentKey: a.key }))
                     }
-                    className={`inline-flex min-h-[36px] items-center gap-2 rounded-xl border px-3 text-xs font-semibold ${
+                    className={cn(
+                      "pressable inline-flex min-h-[40px] items-center gap-2 rounded-xl border px-3 text-xs font-semibold",
                       brandDraft.accentKey === a.key
                         ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-soft-text)]"
                         : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--text)]"
-                    }`}
+                    )}
                   >
                     <span
                       className="h-3.5 w-3.5 rounded-full"
@@ -1299,7 +1323,7 @@ export function AdminPage() {
 
             {/* Optional Note Toggle (Off by default) */}
             <div className="border-t border-[var(--border)] pt-3">
-              <label className="inline-flex items-center gap-2 text-xs font-semibold text-[var(--text)]">
+              <label className="inline-flex min-h-[36px] items-center gap-2 text-xs font-semibold text-[var(--text)]">
                 <input
                   type="checkbox"
                   checked={brandDraft.showNote}
@@ -1318,7 +1342,7 @@ export function AdminPage() {
                     setBrandDraft((p) => ({ ...p, shortNote: e.target.value }))
                   }
                   placeholder="Brief initiative dedication..."
-                  className="mt-2 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-2.5 text-xs text-[var(--text)]"
+                  className="mt-2 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-3 text-xs text-[var(--text)]"
                 />
               )}
             </div>
@@ -1326,7 +1350,7 @@ export function AdminPage() {
             <button
               type="submit"
               disabled={busy}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[var(--accent)] px-5 text-sm font-semibold text-[var(--accent-fg)]"
+              className="pressable inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[var(--accent)] px-5 text-sm font-semibold text-[var(--accent-fg)]"
             >
               <Check className="h-4 w-4" /> Save Leader Branding
             </button>
@@ -1359,24 +1383,31 @@ export function AdminPage() {
           </div>
 
           <div className="space-y-2 text-xs">
-            <div className="flex items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3.5 py-2.5">
-              <span>Admin Passkey (<code>ADMIN_PASSKEY</code>)</span>
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3.5 py-2.5">
+              <span>
+                Admin Passkey (<code>ADMIN_PASSKEY</code>)
+              </span>
               <span className="font-semibold">
                 {status?.usingDefaultPasskey
                   ? "Using dev default"
                   : "Custom secret configured"}
               </span>
             </div>
-            <div className="flex items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3.5 py-2.5">
-              <span>Google Drive Auto-Indexing (<code>GOOGLE_DRIVE_API_KEY</code>)</span>
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3.5 py-2.5">
+              <span>
+                Google Drive Auto-Indexing (<code>GOOGLE_DRIVE_API_KEY</code>)
+              </span>
               <span className="font-semibold">
                 {status?.driveApiConfigured
                   ? "Active (1-click folder sync)"
                   : "Optional (embed + direct links active)"}
               </span>
             </div>
-            <div className="flex items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3.5 py-2.5">
-              <span>Background Phone Push (<code>VAPID_PUBLIC_KEY</code> / <code>VAPID_PRIVATE_KEY</code>)</span>
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3.5 py-2.5">
+              <span>
+                Background Phone Push (<code>VAPID_PUBLIC_KEY</code> /{" "}
+                <code>VAPID_PRIVATE_KEY</code>)
+              </span>
               <span className="font-semibold">
                 {status?.vapidConfigured
                   ? "Configured"
@@ -1388,7 +1419,8 @@ export function AdminPage() {
           <p className="text-xs leading-relaxed text-[var(--muted)]">
             Run <code>npx web-push generate-vapid-keys</code> locally and paste{" "}
             <code>VAPID_PUBLIC_KEY</code>, <code>VAPID_PRIVATE_KEY</code>, and{" "}
-            <code>VAPID_SUBJECT</code> into Netlify Site Configuration → Environment Variables.
+            <code>VAPID_SUBJECT</code> into Netlify Site Configuration →
+            Environment Variables.
           </p>
         </section>
       )}

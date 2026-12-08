@@ -25,10 +25,10 @@ export default defineConfig({
         type: "module",
       },
       manifest: {
-        name: "Student Guide Desk",
-        short_name: "Guide Desk",
+        name: "AskOliver",
+        short_name: "AskOliver",
         description:
-          "Access course past questions, handouts, study timetables, and guided learning habits without login.",
+          "AskOliver — open, login-free access to UMaT past questions, quizzes, handouts, and study timetables.",
         theme_color: "#0F766E",
         background_color: "#F8FAFC",
         display: "standalone",

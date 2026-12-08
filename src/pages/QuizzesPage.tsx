@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowRight,
@@ -15,8 +15,12 @@ import {
 } from "../../shared/types";
 import { PROGRAM_BY_CODE, UMAT_PROGRAMS } from "../../shared/umatPrograms";
 import { useApp } from "../context/AppContext";
+import { cn, pluralize } from "../lib/format";
 import { ResourceViewerModal } from "../components/library/ResourceViewerModal";
 import { AvailableSoonCard } from "../components/common/AvailableSoonCard";
+import { SelectField } from "../components/ui/SelectField";
+
+const COURSE_PAGE_SIZE = 24;
 
 export function QuizzesPage() {
   const { catalog, progress, setAcademicProfile, openContributeModal } =
@@ -24,7 +28,9 @@ export function QuizzesPage() {
 
   const [selectedLevel, setSelectedLevel] = useState<string>(
     progress.preferredLevel &&
-      UMAT_LEVELS.includes(progress.preferredLevel as (typeof UMAT_LEVELS)[number])
+      UMAT_LEVELS.includes(
+        progress.preferredLevel as (typeof UMAT_LEVELS)[number]
+      )
       ? progress.preferredLevel
       : "Level 100"
   );
@@ -35,9 +41,14 @@ export function QuizzesPage() {
     progress.preferredSemester || "ALL"
   );
   const [query, setQuery] = useState("");
+  const [visibleLimit, setVisibleLimit] = useState(COURSE_PAGE_SIZE);
   const [activeResource, setActiveResource] = useState<ResourceItem | null>(
     null
   );
+
+  useEffect(() => {
+    setVisibleLimit(COURSE_PAGE_SIZE);
+  }, [selectedLevel, selectedProgram, selectedSemester, query]);
 
   const coursesInScope = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -89,21 +100,24 @@ export function QuizzesPage() {
     return entries;
   }, [coursesInScope, quizzesByCourse]);
 
+  const visibleCourses = coursesInScope.slice(0, visibleLimit);
+
   const activeProgLabel =
     selectedProgram === "ALL"
       ? "All UMaT Programmes"
       : PROGRAM_BY_CODE[selectedProgram]?.name || selectedProgram;
 
   return (
-    <div className="space-y-5">
+    <div className="min-w-0 space-y-5">
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+        <div className="min-w-0">
           <h1 className="text-2xl font-extrabold text-[var(--text)]">
             Past Quizzes & Tests
           </h1>
           <p className="mt-0.5 text-sm text-[var(--muted)]">
-            Mid-semester tests and class quizzes organized across UMaT Levels 100–400.
+            Mid-semester tests and class quizzes organized across UMaT Levels
+            100–400.
           </p>
         </div>
         <button
@@ -117,7 +131,7 @@ export function QuizzesPage() {
               category: "past_quiz",
             })
           }
-          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--accent-fg)]"
+          className="pressable inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--accent-fg)]"
         >
           <UploadCloud className="h-4 w-4" />
           Contribute Quiz / Test
@@ -125,9 +139,10 @@ export function QuizzesPage() {
       </div>
 
       {/* Level 100-400 Selector Tabs */}
-      <div className="grid grid-cols-4 gap-1.5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-1.5">
+      <div className="grid grid-cols-4 gap-1 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-1.5">
         {UMAT_LEVELS.map((lvl) => {
           const active = selectedLevel === lvl;
+          const shortCode = lvl.replace("Level ", "L");
           return (
             <button
               key={lvl}
@@ -136,13 +151,15 @@ export function QuizzesPage() {
                 setSelectedLevel(lvl);
                 setAcademicProfile({ preferredLevel: lvl });
               }}
-              className={`min-h-[42px] rounded-xl text-xs font-bold transition-colors ${
+              className={cn(
+                "pressable min-h-[44px] rounded-xl px-1 text-xs font-bold",
                 active
                   ? "bg-[var(--accent)] text-[var(--accent-fg)]"
                   : "text-[var(--muted)] hover:bg-[var(--surface-2)]"
-              }`}
+              )}
             >
-              {lvl}
+              <span className="min-[360px]:hidden">{shortCode}</span>
+              <span className="hidden min-[360px]:inline">{lvl}</span>
             </button>
           );
         })}
@@ -151,7 +168,7 @@ export function QuizzesPage() {
       {/* Programme, Semester & Search Bar */}
       <div className="space-y-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
         <div className="grid gap-2.5 sm:grid-cols-2">
-          <select
+          <SelectField
             aria-label="Filter quizzes by UMaT Programme"
             value={selectedProgram}
             onChange={(e) => {
@@ -161,7 +178,6 @@ export function QuizzesPage() {
                   e.target.value === "ALL" ? undefined : e.target.value,
               });
             }}
-            className="min-h-[40px] rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 text-xs font-semibold text-[var(--text)]"
           >
             <option value="ALL">All UMaT Programmes</option>
             {UMAT_PROGRAMS.map((p) => (
@@ -169,16 +185,16 @@ export function QuizzesPage() {
                 {p.code} — {p.name}
               </option>
             ))}
-          </select>
+          </SelectField>
 
-          <div className="flex items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2">
+          <div className="flex h-11 items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 focus-within:border-[var(--accent)]">
             <Search className="h-4 w-4 shrink-0 text-[var(--muted)]" />
             <input
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search course code or quiz..."
-              className="w-full bg-transparent text-xs text-[var(--text)] placeholder:text-[var(--muted)] focus:outline-none"
+              className="w-full min-w-0 bg-transparent text-xs text-[var(--text)] placeholder:text-[var(--muted)] focus:outline-none"
             />
           </div>
         </div>
@@ -189,11 +205,12 @@ export function QuizzesPage() {
               key={sem}
               type="button"
               onClick={() => setSelectedSemester(sem)}
-              className={`min-h-[34px] rounded-full px-3.5 text-xs font-semibold ${
+              className={cn(
+                "pressable min-h-[40px] rounded-full px-3.5 text-xs font-semibold",
                 selectedSemester === sem
                   ? "bg-[var(--accent-soft)] text-[var(--accent-soft-text)]"
-                  : "border border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)]"
-              }`}
+                  : "border border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)] hover:border-[var(--accent)]"
+              )}
             >
               {sem === "ALL" ? "All Semesters" : sem}
             </button>
@@ -203,12 +220,16 @@ export function QuizzesPage() {
 
       {/* Available Past Quizzes in this Level/Programme */}
       <section aria-label="Available Quizzes" className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="flex items-center gap-2 text-base font-bold text-[var(--text)]">
-            <ClipboardCheck className="h-4.5 w-4.5 text-[var(--accent)]" />
-            Available {selectedLevel} Past Quizzes & Tests (
-            {availableQuizEntries.length})
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="flex min-w-0 items-center gap-2 text-base font-bold text-[var(--text)]">
+            <ClipboardCheck className="h-4.5 w-4.5 shrink-0 text-[var(--accent)]" />
+            <span className="min-w-0">
+              Available {selectedLevel} Quizzes & Tests
+            </span>
           </h2>
+          <span className="tabular-nums shrink-0 rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 text-xs font-bold text-[var(--accent-soft-text)]">
+            {availableQuizEntries.length}
+          </span>
         </div>
 
         {availableQuizEntries.length === 0 ? (
@@ -231,13 +252,13 @@ export function QuizzesPage() {
             {availableQuizEntries.map(({ resource, course }) => (
               <div
                 key={resource.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4"
+                className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4"
               >
-                <div className="flex min-w-0 items-center gap-3">
+                <div className="flex min-w-0 flex-1 items-start gap-3">
                   <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent-soft-text)]">
                     <FileText className="h-5 w-5" />
                   </span>
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="rounded-md bg-[var(--surface-2)] px-2 py-0.5 text-[11px] font-bold text-[var(--accent)]">
                         {course.code}
@@ -248,7 +269,7 @@ export function QuizzesPage() {
                         </span>
                       )}
                     </div>
-                    <h3 className="mt-1 truncate text-sm font-bold text-[var(--text)]">
+                    <h3 className="mt-1 line-clamp-2 text-sm font-bold text-[var(--text)] [overflow-wrap:anywhere]">
                       {resource.title}
                     </h3>
                   </div>
@@ -257,7 +278,7 @@ export function QuizzesPage() {
                 <button
                   type="button"
                   onClick={() => setActiveResource(resource)}
-                  className="inline-flex min-h-[38px] items-center rounded-xl bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--accent-fg)]"
+                  className="pressable inline-flex min-h-[44px] shrink-0 items-center rounded-xl bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--accent-fg)]"
                 >
                   Open & Practice
                 </button>
@@ -269,37 +290,43 @@ export function QuizzesPage() {
 
       {/* Course-by-Course Quiz Status Directory */}
       <section aria-label="Course Quiz Directory" className="space-y-3">
-        <h2 className="text-base font-bold text-[var(--text)]">
-          {selectedLevel} Courses ({coursesInScope.length})
-        </h2>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-base font-bold text-[var(--text)]">
+            {selectedLevel} Courses
+          </h2>
+          <span className="tabular-nums rounded-full bg-[var(--surface-2)] px-2.5 py-0.5 text-xs font-semibold text-[var(--muted)]">
+            {coursesInScope.length}
+          </span>
+        </div>
 
         <div className="grid gap-3 sm:grid-cols-2">
-          {coursesInScope.slice(0, 30).map((course) => {
+          {visibleCourses.map((course) => {
             const quizCount = (quizzesByCourse.get(course.id) || []).length;
             return (
               <div
                 key={course.id}
-                className="flex flex-col justify-between rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4"
+                className="hover-lift flex min-w-0 flex-col justify-between rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 hover:border-[var(--accent)]"
               >
-                <div>
-                  <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="rounded-md bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-bold text-[var(--accent-soft-text)]">
                       {course.code}
                     </span>
                     {quizCount > 0 ? (
-                      <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
-                        {quizCount} Quiz{quizCount > 1 ? "zes" : ""}
+                      <span className="tabular-nums rounded-full bg-[var(--success-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--success-text)]">
+                        {pluralize(quizCount, "Quiz", "Quizzes")}
                       </span>
                     ) : (
                       <span className="inline-flex items-center gap-1 rounded-full bg-[var(--highlight-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--highlight)]">
-                        <Clock className="h-3 w-3" /> Will be available soon
+                        <Clock className="h-3 w-3 shrink-0" /> Will be available
+                        soon
                       </span>
                     )}
                   </div>
-                  <h3 className="mt-2 text-sm font-bold text-[var(--text)]">
+                  <h3 className="mt-2 text-sm font-bold text-[var(--text)] [overflow-wrap:anywhere]">
                     {course.title}
                   </h3>
-                  <p className="mt-0.5 text-xs text-[var(--muted)]">
+                  <p className="mt-0.5 text-xs text-[var(--muted)] [overflow-wrap:anywhere]">
                     {course.department} · {course.semester || "Semester 1"}
                   </p>
                 </div>
@@ -321,7 +348,7 @@ export function QuizzesPage() {
                         category: "past_quiz",
                       })
                     }
-                    className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2.5 text-[11px] font-semibold text-[var(--text)] hover:border-[var(--accent)]"
+                    className="pressable inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 text-[11px] font-semibold text-[var(--text)] hover:border-[var(--accent)]"
                   >
                     <UploadCloud className="h-3.5 w-3.5 text-[var(--accent)]" />
                     Contribute Quiz
@@ -329,7 +356,7 @@ export function QuizzesPage() {
 
                   <Link
                     to={`/library/${course.id}?tab=quizzes`}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--accent)] hover:underline"
+                    className="pressable inline-flex min-h-[36px] shrink-0 items-center gap-1 text-xs font-semibold text-[var(--accent)] hover:underline"
                   >
                     View Course <ArrowRight className="h-3.5 w-3.5" />
                   </Link>
@@ -338,6 +365,19 @@ export function QuizzesPage() {
             );
           })}
         </div>
+
+        {visibleCourses.length < coursesInScope.length && (
+          <div className="flex justify-center pt-1">
+            <button
+              type="button"
+              onClick={() => setVisibleLimit((n) => n + COURSE_PAGE_SIZE)}
+              className="pressable min-h-[44px] rounded-xl border border-[var(--border)] bg-[var(--surface)] px-5 text-xs font-semibold text-[var(--text)] hover:border-[var(--accent)]"
+            >
+              Show More Courses ({coursesInScope.length - visibleCourses.length}{" "}
+              remaining)
+            </button>
+          </div>
+        )}
       </section>
 
       <ResourceViewerModal

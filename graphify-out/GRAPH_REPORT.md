@@ -1,38 +1,41 @@
-# Graph Report - Student_Guide_Desk  (2026-12-06)
+# Graph Report - Student_Guide_Desk  (2026-12-08)
 
 ## Corpus Check
-- 60 files · ~65,230 words
+- 64 files · ~67,499 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 3 file(s) not represented in the graph (top: (none) 1, .toml 1, .css 1)
 
 ## Summary
-- 348 nodes · 861 edges · 11 communities (10 shown, 1 thin omitted)
+- 371 nodes · 1005 edges · 14 communities (13 shown, 1 thin omitted)
 - Extraction: 100% EXTRACTED · 0% INFERRED · 0% AMBIGUOUS
 - Token cost: 0 input · 0 output
 
 ## Community Hubs (Navigation)
-- Admin Desk & Uploads
-- Timetable & Web Push
-- Timetable & Web Push
-- Course Library & Viewer
-- Shared Models & Drive
-- Admin Desk & Uploads
-- tsconfig.json
-- tsconfig.sw.json
-- Timetable & Web Push
-- doc-proxy.mts
+- Community 0
+- Community 1
+- Community 2
+- Community 3
+- Community 4
+- Community 5
+- Community 6
+- Community 7
+- Community 8
+- Community 9
+- Community 10
+- Community 11
+- Community 12
 
 ## God Nodes (most connected - your core abstractions)
 1. `useApp()` - 30 edges
-2. `AppProvider()` - 19 edges
-3. `@netlify/functions` - 18 edges
-4. `compilerOptions` - 17 edges
-5. `lucide-react` - 16 edges
-6. `react` - 16 edges
-7. `localDateISO()` - 15 edges
-8. `AppShell()` - 14 edges
-9. `ResourceCategory` - 12 edges
-10. `react-router-dom` - 11 edges
+2. `cn()` - 26 edges
+3. `react` - 19 edges
+4. `AppProvider()` - 19 edges
+5. `@netlify/functions` - 18 edges
+6. `lucide-react` - 18 edges
+7. `AppShell()` - 17 edges
+8. `compilerOptions` - 17 edges
+9. `SelectField()` - 16 edges
+10. `DialogShell()` - 15 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `AvailableSoonCardProps` --references--> `ResourceCategory`  [EXTRACTED]
@@ -49,47 +52,59 @@
 ## Import Cycles
 - None detected.
 
-## Communities (11 total, 1 thin omitted)
+## Communities (14 total, 1 thin omitted)
 
-### Community 0 - "Admin Desk & Uploads"
-Cohesion: 0.07
-Nodes (45): config, config, config, config, DriveFileEntry, config, VALID_CATEGORIES, BRANDING_EXTENSIONS (+37 more)
-
-### Community 1 - "Timetable & Web Push"
-Cohesion: 0.08
-Nodes (53): DEFAULT_BRANDING, DEFAULT_CATALOG, AccentKey, CatalogData, ExamDate, LeaderBranding, PushReminderSlot, ReviewItem (+45 more)
-
-### Community 2 - "Timetable & Web Push"
+### Community 0 - "Community 0"
 Cohesion: 0.05
-Nodes (53): dependencies, lucide-react@^1.87.0, @netlify/blobs@^11.1.12, @netlify/functions@^6.1.2, pdfjs-dist@^6.5.438, react@^19.3.1, react-dom@^19.3.1, react-router-dom@^7.18.7 (+45 more)
+Nodes (58): config, config, config, config, DriveFileEntry, config, VALID_CATEGORIES, BRANDING_EXTENSIONS (+50 more)
 
-### Community 3 - "Course Library & Viewer"
+### Community 1 - "Community 1"
 Cohesion: 0.12
-Nodes (35): lucide-react, react, react-router-dom, Course, ResourceCategory, ResourceItem, UMAT_LEVELS, UMAT_SEMESTERS (+27 more)
+Nodes (42): lucide-react, react, react-router-dom, UMAT_LEVELS, UMAT_SEMESTERS, PROGRAM_BY_CODE, App(), AvailableSoonCard() (+34 more)
 
-### Community 4 - "Shared Models & Drive"
-Cohesion: 0.08
-Nodes (33): crc32(), CRC_TABLE, drawIcon(), encodePng(), insideRoundedRect(), makeChunk(), outDir, BLOCKED_DRIVE_IDS (+25 more)
+### Community 2 - "Community 2"
+Cohesion: 0.09
+Nodes (46): DEFAULT_BRANDING, DEFAULT_CATALOG, CatalogData, ExamDate, LeaderBranding, PushReminderSlot, ReviewItem, StudentProgress (+38 more)
 
-### Community 5 - "Admin Desk & Uploads"
-Cohesion: 0.14
-Nodes (25): BrandLogoSvg(), BrandMark(), BrandMarkProps, LogoLoader(), LogoLoadingScreen(), InitiativeModal(), LeaderAttributionCard(), LeaderInitiativePill() (+17 more)
+### Community 3 - "Community 3"
+Cohesion: 0.07
+Nodes (35): crc32(), CRC_TABLE, drawIcon(), encodePng(), insideRoundedRect(), makeChunk(), outDir, BLOCKED_DRIVE_IDS (+27 more)
 
-### Community 6 - "tsconfig.json"
+### Community 4 - "Community 4"
+Cohesion: 0.15
+Nodes (29): sonner, AccentKey, BrandLogoSvg(), BrandMark(), BrandMarkProps, LogoLoader(), LogoLoadingScreen(), EmblemImage() (+21 more)
+
+### Community 5 - "Community 5"
 Cohesion: 0.10
 Nodes (19): compilerOptions, allowImportingTsExtensions, isolatedModules, jsx, lib, module, moduleResolution, noEmit (+11 more)
 
-### Community 7 - "tsconfig.sw.json"
+### Community 6 - "Community 6"
+Cohesion: 0.15
+Nodes (17): devDependencies, tailwindcss@^4.3.5, @types/node@^26.6.11, @types/react@^19.3.3, @types/react-dom@^19.3.0, @types/web-push@^3.6.4, typescript@^5.9.3, name (+9 more)
+
+### Community 7 - "Community 7"
+Cohesion: 0.11
+Nodes (18): dependencies, @base-ui/react@^1.9.0, clsx@^2.1.1, cmdk@^1.1.1, lucide-react@^1.87.0, @netlify/blobs@^11.1.12, @netlify/functions@^6.1.2, pdfjs-dist@^6.5.438 (+10 more)
+
+### Community 8 - "Community 8"
 Cohesion: 0.15
 Nodes (12): compilerOptions, allowImportingTsExtensions, isolatedModules, lib, module, moduleResolution, noEmit, skipLibCheck (+4 more)
 
-### Community 8 - "Timetable & Web Push"
-Cohesion: 0.24
-Nodes (7): getPushStore(), config, config, config, web-push@^4.0.0, web-push, PushSubscriptionRecord
+### Community 9 - "Community 9"
+Cohesion: 0.18
+Nodes (10): @netlify/vite-plugin@^3.1.0, @tailwindcss/vite@^4.3.5, vite@^8.4.1, vite-plugin-pwa@^2.0.0, @vitejs/plugin-react@^6.3.1, @netlify/vite-plugin, @tailwindcss/vite, vite (+2 more)
 
-### Community 9 - "doc-proxy.mts"
+### Community 10 - "Community 10"
+Cohesion: 0.20
+Nodes (9): workbox-expiration@^7.4.1, workbox-precaching@^7.4.1, workbox-routing@^7.4.1, workbox-strategies@^7.4.1, workbox-expiration, workbox-precaching, workbox-routing, workbox-strategies (+1 more)
+
+### Community 11 - "Community 11"
 Cohesion: 0.33
 Nodes (3): config, DocKind, KIND_SET
+
+### Community 12 - "Community 12"
+Cohesion: 0.33
+Nodes (6): scripts, build, dev, generate:icons, preview, typecheck
 
 ## Knowledge Gaps
 - **1 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
@@ -97,17 +112,17 @@ Nodes (3): config, DocKind, KIND_SET
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `@netlify/functions` connect `Admin Desk & Uploads` to `Timetable & Web Push`, `doc-proxy.mts`, `Timetable & Web Push`?**
-  _High betweenness centrality (0.113) - this node is a cross-community bridge._
-- **Should `Admin Desk & Uploads` be split into smaller, more focused modules?**
-  _Cohesion score 0.0701484895033282 - nodes in this community are weakly interconnected._
-- **Why does `react` connect `Course Library & Viewer` to `Timetable & Web Push`, `Timetable & Web Push`, `Admin Desk & Uploads`?**
-  _High betweenness centrality (0.069) - this node is a cross-community bridge._
-- **Should `Timetable & Web Push` be split into smaller, more focused modules?**
-  _Cohesion score 0.08182349503214495 - nodes in this community are weakly interconnected._
-- **Why does `lucide-react` connect `Course Library & Viewer` to `Timetable & Web Push`, `Timetable & Web Push`, `Admin Desk & Uploads`?**
-  _High betweenness centrality (0.047) - this node is a cross-community bridge._
-- **Should `Timetable & Web Push` be split into smaller, more focused modules?**
-  _Cohesion score 0.05194805194805195 - nodes in this community are weakly interconnected._
-- **Should `Course Library & Viewer` be split into smaller, more focused modules?**
-  _Cohesion score 0.11840888066604996 - nodes in this community are weakly interconnected._
+- **Why does `@netlify/functions` connect `Community 0` to `Community 11`, `Community 6`, `Community 7`?**
+  _High betweenness centrality (0.108) - this node is a cross-community bridge._
+- **Should `Community 0` be split into smaller, more focused modules?**
+  _Cohesion score 0.05379746835443038 - nodes in this community are weakly interconnected._
+- **Why does `react` connect `Community 1` to `Community 2`, `Community 4`, `Community 6`, `Community 7`?**
+  _High betweenness centrality (0.063) - this node is a cross-community bridge._
+- **Should `Community 1` be split into smaller, more focused modules?**
+  _Cohesion score 0.12220205686630368 - nodes in this community are weakly interconnected._
+- **Why does `lucide-react` connect `Community 1` to `Community 4`, `Community 6`, `Community 7`?**
+  _High betweenness centrality (0.039) - this node is a cross-community bridge._
+- **Should `Community 2` be split into smaller, more focused modules?**
+  _Cohesion score 0.09049773755656108 - nodes in this community are weakly interconnected._
+- **Should `Community 3` be split into smaller, more focused modules?**
+  _Cohesion score 0.07317073170731707 - nodes in this community are weakly interconnected._

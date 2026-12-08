@@ -189,7 +189,7 @@ export async function sendTestReminderNotification(
   if ("serviceWorker" in navigator) {
     try {
       const reg = await navigator.serviceWorker.ready;
-      await reg.showNotification("Student Guide Desk", {
+      await reg.showNotification("AskOliver", {
         body: "Local reminder preview works! Add VAPID keys on Netlify for background push when the app is closed.",
         icon: "/icons/icon-192.png",
         tag: "sgd-local-test",
@@ -206,7 +206,7 @@ export async function sendTestReminderNotification(
   }
 
   if ("Notification" in window && Notification.permission === "granted") {
-    new Notification("Student Guide Desk", {
+    new Notification("AskOliver", {
       body: "Local study reminder is ready!",
     });
     return {

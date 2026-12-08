@@ -115,7 +115,7 @@ export function loadCachedBranding(): LeaderBranding {
     const raw = localStorage.getItem(KEYS.branding);
     if (!raw) return DEFAULT_BRANDING;
     const parsed = JSON.parse(raw) as LeaderBranding;
-    if ((parsed.brandingVersion || 1) < 2) {
+    if ((parsed.brandingVersion || 1) < 3) {
       return DEFAULT_BRANDING;
     }
     return { ...DEFAULT_BRANDING, ...parsed };

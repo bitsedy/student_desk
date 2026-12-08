@@ -11,8 +11,10 @@ import {
   Presentation,
   Share2,
 } from "lucide-react";
+import { toast } from "sonner";
 import type { ResourceCategory, ResourceItem } from "../../shared/types";
 import { useApp } from "../context/AppContext";
+import { cn } from "../lib/format";
 import { ResourceViewerModal } from "../components/library/ResourceViewerModal";
 import { AvailableSoonCard } from "../components/common/AvailableSoonCard";
 
@@ -97,7 +99,7 @@ export function CourseDetailPage() {
         <button
           type="button"
           onClick={() => navigate("/library")}
-          className="mt-4 inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-[var(--accent-fg)]"
+          className="pressable mt-4 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-[var(--accent-fg)]"
         >
           <ArrowLeft className="h-4 w-4" />
           Back to Library
@@ -135,23 +137,39 @@ export function CourseDetailPage() {
 
   const handleCopyShare = async (res: ResourceItem) => {
     const url = `${window.location.origin}/library/${course.id}?item=${res.id}`;
-    await navigator.clipboard.writeText(url);
-    setCopiedId(res.id);
-    setTimeout(() => setCopiedId(null), 1800);
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedId(res.id);
+      toast.success("Course paper link copied.");
+      setTimeout(() => setCopiedId(null), 1800);
+    } catch {
+      toast.error("Could not copy link automatically.");
+    }
+  };
+
+  const handleToggleOfflinePin = async (res: ResourceItem) => {
+    const pinned = await togglePinResource(res);
+    toast.success(
+      pinned
+        ? "Saved for offline study."
+        : "Removed from Offline Saved list."
+    );
   };
 
   return (
-    <div className="space-y-5">
+    <div className="min-w-0 space-y-5">
       {/* Breadcrumb & Header */}
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+        <div className="min-w-0 flex-1">
           <button
             type="button"
             onClick={() => navigate("/library")}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--muted)] hover:text-[var(--text)]"
+            className="pressable inline-flex min-h-[36px] max-w-full items-center gap-1.5 text-left text-xs font-semibold text-[var(--muted)] hover:text-[var(--text)] [overflow-wrap:anywhere]"
           >
-            <ArrowLeft className="h-4 w-4" /> Library · {course.department} ·{" "}
-            {course.level}
+            <ArrowLeft className="h-4 w-4 shrink-0" />
+            <span className="min-w-0">
+              Library · {course.department} · {course.level}
+            </span>
           </button>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <span className="rounded-lg bg-[var(--accent-soft)] px-2.5 py-1 text-xs font-bold text-[var(--accent-soft-text)]">
@@ -162,11 +180,11 @@ export function CourseDetailPage() {
               {course.semester ? ` · ${course.semester}` : ""}
             </span>
           </div>
-          <h1 className="mt-2 text-2xl font-extrabold text-[var(--text)]">
+          <h1 className="mt-2 text-2xl font-extrabold text-[var(--text)] [overflow-wrap:anywhere]">
             {course.title}
           </h1>
           {course.description && (
-            <p className="mt-1 text-sm text-[var(--muted)]">
+            <p className="mt-1 text-sm text-[var(--muted)] [overflow-wrap:anywhere]">
               {course.description}
             </p>
           )}
@@ -175,11 +193,12 @@ export function CourseDetailPage() {
         <button
           type="button"
           onClick={() => toggleCourseSelection(course.id)}
-          className={`inline-flex min-h-[42px] items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold ${
+          className={cn(
+            "pressable inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold",
             isSelected
               ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-soft-text)]"
-              : "border-[var(--border)] bg-[var(--surface)] text-[var(--text)]"
-          }`}
+              : "border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:border-[var(--accent)]"
+          )}
         >
           <Bookmark
             className="h-4 w-4"
@@ -191,7 +210,7 @@ export function CourseDetailPage() {
 
       {/* Exam Countdown Quick Setter */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
-        <div>
+        <div className="min-w-0">
           <p className="text-xs font-semibold text-[var(--text)]">
             Exam Date Countdown
           </p>
@@ -211,46 +230,39 @@ export function CourseDetailPage() {
               title: course.title,
               dateISO: e.target.value,
             });
+            toast.success(`Exam date saved for ${course.code}.`);
           }}
-          className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-xs font-medium text-[var(--text)]"
+          className="h-11 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 text-xs font-medium text-[var(--text)] focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
         />
       </div>
 
-      {/* 3-Way Segmented Switch: Past Exams | Past Quizzes (Tests) | Course Materials */}
-      <div className="grid grid-cols-3 rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-1">
-        <button
-          type="button"
-          onClick={() => setTab("exams")}
-          className={`min-h-[42px] rounded-xl text-xs font-semibold transition-colors sm:text-sm ${
-            tab === "exams"
-              ? "bg-[var(--surface)] text-[var(--text)] shadow-xs"
-              : "text-[var(--muted)]"
-          }`}
-        >
-          Past Exams ({examItems.length})
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab("quizzes")}
-          className={`min-h-[42px] rounded-xl text-xs font-semibold transition-colors sm:text-sm ${
-            tab === "quizzes"
-              ? "bg-[var(--surface)] text-[var(--text)] shadow-xs"
-              : "text-[var(--muted)]"
-          }`}
-        >
-          Past Quizzes ({quizItems.length})
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab("materials")}
-          className={`min-h-[42px] rounded-xl text-xs font-semibold transition-colors sm:text-sm ${
-            tab === "materials"
-              ? "bg-[var(--surface)] text-[var(--text)] shadow-xs"
-              : "text-[var(--muted)]"
-          }`}
-        >
-          Materials ({materialItems.length})
-        </button>
+      {/* 3-Way Segmented Switch: Past Exams | Past Quizzes | Materials */}
+      <div className="grid grid-cols-3 gap-1 rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-1">
+        {(
+          [
+            { key: "exams", label: "Exams", fullLabel: "Past Exams", count: examItems.length },
+            { key: "quizzes", label: "Quizzes", fullLabel: "Past Quizzes", count: quizItems.length },
+            { key: "materials", label: "Files", fullLabel: "Materials", count: materialItems.length },
+          ] as const
+        ).map((item) => (
+          <button
+            key={item.key}
+            type="button"
+            onClick={() => setTab(item.key)}
+            className={cn(
+              "pressable flex min-h-[44px] items-center justify-center gap-1 rounded-xl px-1.5 text-xs font-semibold sm:gap-1.5 sm:px-3 sm:text-sm",
+              tab === item.key
+                ? "bg-[var(--surface)] text-[var(--text)] shadow-xs"
+                : "text-[var(--muted)] hover:text-[var(--text)]"
+            )}
+          >
+            <span className="sm:hidden">{item.label}</span>
+            <span className="hidden sm:inline">{item.fullLabel}</span>
+            <span className="tabular-nums rounded-full bg-[var(--surface-2)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--muted)]">
+              {item.count}
+            </span>
+          </button>
+        ))}
       </div>
 
       {/* Year Filter Strip on Past Exams */}
@@ -271,11 +283,12 @@ export function CourseDetailPage() {
                 key={y}
                 type="button"
                 onClick={() => setYearFilter(y)}
-                className={`min-h-[34px] rounded-full px-3.5 text-xs font-semibold ${
+                className={cn(
+                  "pressable tabular-nums min-h-[40px] rounded-full px-3.5 text-xs font-semibold",
                   yearFilter === y
                     ? "bg-[var(--accent)] text-[var(--accent-fg)]"
-                    : "border border-[var(--border)] bg-[var(--surface)] text-[var(--muted)]"
-                }`}
+                    : "border border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:border-[var(--accent)]"
+                )}
               >
                 {y === "ALL" ? "All Years" : y} ({count})
               </button>
@@ -315,7 +328,10 @@ export function CourseDetailPage() {
                 : tab === "materials"
                 ? "handout"
                 : "past_exam",
-            yearOrTerm: yearFilter !== "ALL" && yearFilter !== "Earlier" ? yearFilter : "2025",
+            yearOrTerm:
+              yearFilter !== "ALL" && yearFilter !== "Earlier"
+                ? yearFilter
+                : "2025",
           }}
         />
       ) : (
@@ -327,13 +343,13 @@ export function CourseDetailPage() {
             return (
               <div
                 key={res.id}
-                className="flex flex-col justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:flex-row sm:items-center"
+                className="flex min-w-0 flex-col justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:flex-row sm:items-center"
               >
-                <div className="flex min-w-0 items-start gap-3">
+                <div className="flex min-w-0 flex-1 items-start gap-3">
                   <span className="mt-0.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--surface-2)]">
                     <CategoryIcon category={res.category} />
                   </span>
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="rounded-md bg-[var(--surface-2)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent)]">
                         {CATEGORY_LABEL[res.category]}
@@ -344,16 +360,16 @@ export function CourseDetailPage() {
                         </span>
                       )}
                       {res.contributedBy && (
-                        <span className="text-[11px] text-[var(--muted)]">
+                        <span className="text-[11px] text-[var(--muted)] [overflow-wrap:anywhere]">
                           · Shared by {res.contributedBy}
                         </span>
                       )}
                     </div>
-                    <h3 className="mt-1 text-sm font-bold text-[var(--text)]">
+                    <h3 className="mt-1 text-sm font-bold text-[var(--text)] [overflow-wrap:anywhere]">
                       {res.title}
                     </h3>
                     {res.description && (
-                      <p className="mt-0.5 text-xs text-[var(--muted)]">
+                      <p className="mt-0.5 text-xs text-[var(--muted)] [overflow-wrap:anywhere]">
                         {res.description}
                       </p>
                     )}
@@ -364,7 +380,7 @@ export function CourseDetailPage() {
                   <button
                     type="button"
                     onClick={() => setActiveResource(res)}
-                    className="inline-flex min-h-[38px] items-center justify-center rounded-xl bg-[var(--accent)] px-3.5 text-xs font-semibold text-[var(--accent-fg)]"
+                    className="pressable inline-flex min-h-[44px] flex-1 items-center justify-center whitespace-nowrap rounded-xl bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--accent-fg)] sm:flex-none"
                   >
                     Open & Practice
                   </button>
@@ -373,7 +389,7 @@ export function CourseDetailPage() {
                     <a
                       href={downloadHref}
                       download={res.fileName || `${res.title}.pdf`}
-                      className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text)]"
+                      className="pressable inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text)] hover:border-[var(--accent)]"
                       aria-label={`Download ${res.title}`}
                       title="Download"
                     >
@@ -383,12 +399,13 @@ export function CourseDetailPage() {
 
                   <button
                     type="button"
-                    onClick={() => void togglePinResource(res)}
-                    className={`inline-flex h-9 w-9 items-center justify-center rounded-xl border ${
+                    onClick={() => void handleToggleOfflinePin(res)}
+                    className={cn(
+                      "pressable inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border",
                       isPinned
                         ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-soft-text)]"
-                        : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)]"
-                    }`}
+                        : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)] hover:border-[var(--accent)]"
+                    )}
                     aria-label={
                       isPinned ? "Unpin offline copy" : "Save offline"
                     }
@@ -400,12 +417,12 @@ export function CourseDetailPage() {
                   <button
                     type="button"
                     onClick={() => void handleCopyShare(res)}
-                    className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)]"
+                    className="pressable inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)] hover:border-[var(--accent)] hover:text-[var(--text)]"
                     aria-label="Copy share link"
                     title="Copy link to share"
                   >
                     {copiedId === res.id ? (
-                      <Check className="h-4 w-4 text-emerald-600" />
+                      <Check className="h-4 w-4 text-[var(--success-text)]" />
                     ) : (
                       <Share2 className="h-4 w-4" />
                     )}

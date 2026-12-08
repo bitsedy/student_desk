@@ -2,9 +2,9 @@ import type { CatalogData, LeaderBranding } from "./types.ts";
 import { UMAT_ROOT_DRIVE_URL } from "./umatPrograms.ts";
 
 export const DEFAULT_BRANDING: LeaderBranding = {
-  brandingVersion: 2,
+  brandingVersion: 3,
   enabled: true,
-  appName: "Student Guide Desk",
+  appName: "AskOliver",
   appSubtitle: "UMaT Past Questions, Quizzes, Materials & Study System",
   attributionLabel: "An Initiative of",
   leaderName: "Oliver Opoku Bempah",

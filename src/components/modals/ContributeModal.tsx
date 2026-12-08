@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { CheckCircle2, Link2, ShieldAlert, Upload, X } from "lucide-react";
+import { CheckCircle2, Link2, ShieldAlert, Upload } from "lucide-react";
+import { toast } from "sonner";
 import {
   UMAT_LEVELS,
   UMAT_SEMESTERS,
@@ -7,7 +8,10 @@ import {
 } from "../../../shared/types";
 import { UMAT_PROGRAMS } from "../../../shared/umatPrograms";
 import { useApp } from "../../context/AppContext";
+import { cn } from "../../lib/format";
 import { fileToBase64 } from "../../lib/files";
+import { DialogShell } from "../ui/DialogShell";
+import { SelectField } from "../ui/SelectField";
 
 export function ContributeModal() {
   const { contributeModalState, closeContributeModal, progress } = useApp();
@@ -57,8 +61,6 @@ export function ContributeModal() {
     progress.preferredProgram,
     progress.preferredSemester,
   ]);
-
-  if (!open) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -136,10 +138,11 @@ export function ContributeModal() {
         return;
       }
 
-      setSubmittedMsg(
+      const successText =
         data.message ||
-          "Thank you! Your submission was sent to the Admin for review before publishing."
-      );
+        "Thank you! Your submission was sent to the Admin for review before publishing.";
+      setSubmittedMsg(successText);
+      toast.success("Submitted for Admin review.");
     } catch {
       setError("Network error while sending submission.");
     } finally {
@@ -148,249 +151,230 @@ export function ContributeModal() {
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Contribute Past Question or Quiz"
+    <DialogShell
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) closeContributeModal();
+      }}
+      title="Contribute a Past Question or Quiz"
+      description="Help fellow UMaT students by sharing missing quizzes, tests, exams, or handouts."
+      maxWidthClassName="max-w-lg"
     >
-      <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-t-3xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-xl sm:rounded-3xl">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-bold text-[var(--text)]">
-              Contribute a Past Question or Quiz
-            </h2>
-            <p className="mt-0.5 text-xs text-[var(--muted)]">
-              Help fellow UMaT students by sharing missing quizzes, tests, exams, or handouts.
-            </p>
-          </div>
+      <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-3 text-xs text-[var(--muted)]">
+        <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent)]" />
+        <span>
+          For quality and accuracy, contributions{" "}
+          <strong className="text-[var(--text)]">
+            do not appear immediately
+          </strong>
+          . Everything is reviewed first by the Admin before going live.
+        </span>
+      </div>
+
+      {submittedMsg ? (
+        <div className="mt-5 space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--success-soft)] p-5 text-center">
+          <CheckCircle2 className="mx-auto h-10 w-10 text-[var(--success-text)]" />
+          <p className="text-sm font-bold text-[var(--text)]">
+            Sent for Admin Review
+          </p>
+          <p className="text-xs text-[var(--success-text)]">{submittedMsg}</p>
           <button
             type="button"
             onClick={closeContributeModal}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border)] text-[var(--muted)]"
-            aria-label="Close"
+            className="pressable min-h-[44px] w-full rounded-xl bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--accent-fg)]"
           >
-            <X className="h-5 w-5" />
+            Done
           </button>
         </div>
-
-        <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-3 text-xs text-[var(--muted)]">
-          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent)]" />
-          <span>
-            For quality and accuracy, contributions{" "}
-            <strong className="text-[var(--text)]">
-              do not appear immediately
-            </strong>
-            . Everything is reviewed first by the Admin before going live.
-          </span>
-        </div>
-
-        {submittedMsg ? (
-          <div className="mt-5 space-y-4 rounded-2xl border border-emerald-600/30 bg-emerald-50/70 p-5 text-center dark:bg-emerald-950/30">
-            <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-600" />
-            <p className="text-sm font-bold text-[var(--text)]">
-              Sent for Admin Review
-            </p>
-            <p className="text-xs text-[var(--muted)]">{submittedMsg}</p>
-            <button
-              type="button"
-              onClick={closeContributeModal}
-              className="min-h-[42px] w-full rounded-xl bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--accent-fg)]"
-            >
-              Done
-            </button>
-          </div>
-        ) : (
-          <form onSubmit={(e) => void handleSubmit(e)} className="mt-4 space-y-3">
-            <div className="grid gap-2.5 sm:grid-cols-3">
-              <div>
-                <label className="block text-[11px] font-semibold text-[var(--muted)]">
-                  Programme
-                </label>
-                <select
-                  value={program}
-                  onChange={(e) => setProgram(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-2 text-xs font-semibold text-[var(--text)]"
-                >
-                  {UMAT_PROGRAMS.map((p) => (
-                    <option key={p.code} value={p.code}>
-                      {p.code} — {p.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-semibold text-[var(--muted)]">
-                  Level
-                </label>
-                <select
-                  value={level}
-                  onChange={(e) => setLevel(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-2 text-xs font-semibold text-[var(--text)]"
-                >
-                  {UMAT_LEVELS.map((l) => (
-                    <option key={l} value={l}>
-                      {l}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-semibold text-[var(--muted)]">
-                  Semester
-                </label>
-                <select
-                  value={semester}
-                  onChange={(e) => setSemester(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-2 text-xs font-semibold text-[var(--text)]"
-                >
-                  {UMAT_SEMESTERS.map((s) => (
-                    <option key={s} value={s}>
-                      {s}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <div className="grid gap-2.5 sm:grid-cols-2">
-              <input
-                type="text"
-                required
-                value={courseCode}
-                onChange={(e) => setCourseCode(e.target.value)}
-                placeholder="Course Code (e.g. CE 256)"
-                className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5 text-xs text-[var(--text)]"
-              />
-              <input
-                type="text"
-                value={courseTitle}
-                onChange={(e) => setCourseTitle(e.target.value)}
-                placeholder="Course Name (e.g. Operating Systems)"
-                className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5 text-xs text-[var(--text)]"
-              />
-            </div>
-
-            <div className="grid gap-2.5 sm:grid-cols-2">
-              <select
-                value={category}
-                onChange={(e) =>
-                  setCategory(e.target.value as ResourceCategory)
-                }
-                className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5 text-xs font-semibold text-[var(--text)]"
+      ) : (
+        <form onSubmit={(e) => void handleSubmit(e)} className="mt-4 space-y-3">
+          <div className="grid gap-2.5 sm:grid-cols-3">
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold text-[var(--muted)]">
+                Programme
+              </label>
+              <SelectField
+                value={program}
+                onChange={(e) => setProgram(e.target.value)}
               >
-                <option value="past_quiz">Past Quiz / Test</option>
-                <option value="past_exam">Past Exam Paper</option>
-                <option value="handout">Course Handout / Notes</option>
-                <option value="ppt">PowerPoint / Slides</option>
-                <option value="project">Project Presentation</option>
-              </select>
-              <input
-                type="text"
-                value={yearOrTerm}
-                onChange={(e) => setYearOrTerm(e.target.value)}
-                placeholder="Year (e.g. 2025)"
-                className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5 text-xs text-[var(--text)]"
-              />
+                {UMAT_PROGRAMS.map((p) => (
+                  <option key={p.code} value={p.code}>
+                    {p.code} — {p.name}
+                  </option>
+                ))}
+              </SelectField>
             </div>
 
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold text-[var(--muted)]">
+                Level
+              </label>
+              <SelectField
+                value={level}
+                onChange={(e) => setLevel(e.target.value)}
+              >
+                {UMAT_LEVELS.map((l) => (
+                  <option key={l} value={l}>
+                    {l}
+                  </option>
+                ))}
+              </SelectField>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold text-[var(--muted)]">
+                Semester
+              </label>
+              <SelectField
+                value={semester}
+                onChange={(e) => setSemester(e.target.value)}
+              >
+                {UMAT_SEMESTERS.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </SelectField>
+            </div>
+          </div>
+
+          <div className="grid gap-2.5 sm:grid-cols-2">
             <input
               type="text"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="Paper title (e.g. Quiz 1 - 2025 Mid-Sem)"
-              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5 text-xs text-[var(--text)]"
+              required
+              value={courseCode}
+              onChange={(e) => setCourseCode(e.target.value)}
+              placeholder="Course Code (e.g. CE 256)"
+              className="h-11 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3.5 text-xs text-[var(--text)] placeholder:text-[var(--muted)] focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
             />
+            <input
+              type="text"
+              value={courseTitle}
+              onChange={(e) => setCourseTitle(e.target.value)}
+              placeholder="Course Name (e.g. Operating Systems)"
+              className="h-11 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3.5 text-xs text-[var(--text)] placeholder:text-[var(--muted)] focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
+            />
+          </div>
 
-            {/* Upload vs Link toggle */}
-            <div className="grid grid-cols-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-1">
-              <button
-                type="button"
-                onClick={() => setMode("file")}
-                className={`min-h-[36px] rounded-lg text-xs font-semibold ${
-                  mode === "file"
-                    ? "bg-[var(--surface)] text-[var(--text)] shadow-xs"
-                    : "text-[var(--muted)]"
-                }`}
-              >
-                Upload File (≤ 4 MB)
-              </button>
-              <button
-                type="button"
-                onClick={() => setMode("link")}
-                className={`min-h-[36px] rounded-lg text-xs font-semibold ${
-                  mode === "link"
-                    ? "bg-[var(--surface)] text-[var(--text)] shadow-xs"
-                    : "text-[var(--muted)]"
-                }`}
-              >
-                Paste Drive Link
-              </button>
-            </div>
-
-            {mode === "file" ? (
-              <label className="flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-[var(--border)] bg-[var(--surface-2)] p-4 text-center hover:border-[var(--accent)]">
-                <Upload className="h-5 w-5 text-[var(--accent)]" />
-                <span className="text-xs font-semibold text-[var(--text)]">
-                  {selectedFile
-                    ? `${selectedFile.name} (${Math.round(selectedFile.size / 1024)} KB)`
-                    : "Choose PDF, Word, Slides, or Photo"}
-                </span>
-                <input
-                  type="file"
-                  accept=".pdf,.ppt,.pptx,.doc,.docx,.txt,.md,.csv,.png,.jpg,.jpeg,.webp"
-                  onChange={(e) =>
-                    setSelectedFile(e.target.files?.[0] || null)
-                  }
-                  className="hidden"
-                />
-              </label>
-            ) : (
-              <div className="flex items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2">
-                <Link2 className="h-4 w-4 shrink-0 text-[var(--accent)]" />
-                <input
-                  type="url"
-                  value={rawUrl}
-                  onChange={(e) => setRawUrl(e.target.value)}
-                  placeholder="https://drive.google.com/file/d/..."
-                  className="w-full bg-transparent text-xs text-[var(--text)] focus:outline-none"
-                />
-              </div>
-            )}
-
-            <div className="grid gap-2.5 sm:grid-cols-2">
-              <input
-                type="text"
-                value={contributorName}
-                onChange={(e) => setContributorName(e.target.value)}
-                placeholder="Your name (optional credit)"
-                className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-xs text-[var(--text)]"
-              />
-              <input
-                type="text"
-                value={contributorNote}
-                onChange={(e) => setContributorNote(e.target.value)}
-                placeholder="Note for admin (optional)"
-                className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-xs text-[var(--text)]"
-              />
-            </div>
-
-            {error && (
-              <p className="text-xs font-semibold text-rose-600">{error}</p>
-            )}
-
-            <button
-              type="submit"
-              disabled={busy}
-              className="min-h-[44px] w-full rounded-xl bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--accent-fg)] disabled:opacity-60"
+          <div className="grid gap-2.5 sm:grid-cols-2">
+            <SelectField
+              aria-label="Material category"
+              value={category}
+              onChange={(e) =>
+                setCategory(e.target.value as ResourceCategory)
+              }
             >
-              {busy ? "Sending to Admin..." : "Submit for Admin Review"}
+              <option value="past_quiz">Past Quiz / Test</option>
+              <option value="past_exam">Past Exam Paper</option>
+              <option value="handout">Course Handout / Notes</option>
+              <option value="ppt">PowerPoint / Slides</option>
+              <option value="project">Project Presentation</option>
+            </SelectField>
+            <input
+              type="text"
+              value={yearOrTerm}
+              onChange={(e) => setYearOrTerm(e.target.value)}
+              placeholder="Year (e.g. 2025)"
+              className="h-11 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3.5 text-xs text-[var(--text)] placeholder:text-[var(--muted)] focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
+            />
+          </div>
+
+          <input
+            type="text"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="Paper title (e.g. Quiz 1 - 2025 Mid-Sem)"
+            className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3.5 text-xs text-[var(--text)] placeholder:text-[var(--muted)] focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
+          />
+
+          {/* Upload vs Link toggle */}
+          <div className="grid grid-cols-2 gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-1">
+            <button
+              type="button"
+              onClick={() => setMode("file")}
+              className={cn(
+                "pressable min-h-[40px] rounded-lg text-xs font-semibold",
+                mode === "file"
+                  ? "bg-[var(--surface)] text-[var(--text)] shadow-xs"
+                  : "text-[var(--muted)]"
+              )}
+            >
+              Upload File (≤ 4 MB)
             </button>
-          </form>
-        )}
-      </div>
-    </div>
+            <button
+              type="button"
+              onClick={() => setMode("link")}
+              className={cn(
+                "pressable min-h-[40px] rounded-lg text-xs font-semibold",
+                mode === "link"
+                  ? "bg-[var(--surface)] text-[var(--text)] shadow-xs"
+                  : "text-[var(--muted)]"
+              )}
+            >
+              Paste Drive Link
+            </button>
+          </div>
+
+          {mode === "file" ? (
+            <label className="flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-[var(--border)] bg-[var(--surface-2)] p-4 text-center transition-colors hover:border-[var(--accent)]">
+              <Upload className="h-5 w-5 text-[var(--accent)]" />
+              <span className="text-xs font-semibold text-[var(--text)] [overflow-wrap:anywhere]">
+                {selectedFile
+                  ? `${selectedFile.name} (${Math.round(selectedFile.size / 1024)} KB)`
+                  : "Choose PDF, Word, Slides, or Photo"}
+              </span>
+              <input
+                type="file"
+                accept=".pdf,.ppt,.pptx,.doc,.docx,.txt,.md,.csv,.png,.jpg,.jpeg,.webp"
+                onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
+                className="hidden"
+              />
+            </label>
+          ) : (
+            <div className="flex h-11 items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 focus-within:border-[var(--accent)]">
+              <Link2 className="h-4 w-4 shrink-0 text-[var(--accent)]" />
+              <input
+                type="url"
+                value={rawUrl}
+                onChange={(e) => setRawUrl(e.target.value)}
+                placeholder="https://drive.google.com/file/d/..."
+                className="w-full min-w-0 bg-transparent text-xs text-[var(--text)] placeholder:text-[var(--muted)] focus:outline-none"
+              />
+            </div>
+          )}
+
+          <div className="grid gap-2.5 sm:grid-cols-2">
+            <input
+              type="text"
+              value={contributorName}
+              onChange={(e) => setContributorName(e.target.value)}
+              placeholder="Your name (optional credit)"
+              className="h-11 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3.5 text-xs text-[var(--text)] placeholder:text-[var(--muted)] focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
+            />
+            <input
+              type="text"
+              value={contributorNote}
+              onChange={(e) => setContributorNote(e.target.value)}
+              placeholder="Note for admin (optional)"
+              className="h-11 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3.5 text-xs text-[var(--text)] placeholder:text-[var(--muted)] focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
+            />
+          </div>
+
+          {error && (
+            <p className="text-xs font-semibold text-[var(--danger-text)]">
+              {error}
+            </p>
+          )}
+
+          <button
+            type="submit"
+            disabled={busy}
+            className="pressable min-h-[44px] w-full rounded-xl bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--accent-fg)] disabled:cursor-not-allowed disabled:bg-[var(--disabled-bg)] disabled:text-[var(--disabled-text)]"
+          >
+            {busy ? "Sending to Admin..." : "Submit for Admin Review"}
+          </button>
+        </form>
+      )}
+    </DialogShell>
   );
 }

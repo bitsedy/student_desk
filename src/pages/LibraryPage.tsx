@@ -10,8 +10,10 @@ import {
 import { UMAT_LEVELS, UMAT_SEMESTERS } from "../../shared/types";
 import { PROGRAM_BY_CODE, UMAT_PROGRAMS } from "../../shared/umatPrograms";
 import { useApp } from "../context/AppContext";
+import { cn, pluralize } from "../lib/format";
 import { daysUntilISO } from "../lib/storage";
 import { AvailableSoonCard } from "../components/common/AvailableSoonCard";
+import { SelectField } from "../components/ui/SelectField";
 
 const PAGE_SIZE = 24;
 
@@ -61,7 +63,6 @@ export function LibraryPage() {
     return ["ALL", ...Array.from(years).sort((a, b) => b.localeCompare(a))];
   }, [catalog.resources]);
 
-  // Index resource counts & filter matches per course
   const resourceStatsByCourse = useMemo(() => {
     const map = new Map<
       string,
@@ -174,33 +175,32 @@ export function LibraryPage() {
     <div className="space-y-5">
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+        <div className="min-w-0">
           <h1 className="text-2xl font-extrabold text-[var(--text)]">
             UMaT Course Pathfinder
           </h1>
           <p className="mt-0.5 text-sm text-[var(--muted)]">
-            Step through Programme, Level, Semester, and Year to find past exams, quizzes, and materials.
+            Step through Programme, Level, Semester, and Year to find past
+            exams, quizzes, and materials.
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() =>
-              openContributeModal({
-                program:
-                  selectedProgram === "ALL" ? undefined : selectedProgram,
-                level: selectedLevel === "ALL" ? undefined : selectedLevel,
-                semester:
-                  selectedSemester === "ALL" ? undefined : selectedSemester,
-              })
-            }
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[var(--accent)] px-3.5 text-xs font-semibold text-[var(--accent-fg)]"
-          >
-            <UploadCloud className="h-3.5 w-3.5" />
-            Contribute
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() =>
+            openContributeModal({
+              program:
+                selectedProgram === "ALL" ? undefined : selectedProgram,
+              level: selectedLevel === "ALL" ? undefined : selectedLevel,
+              semester:
+                selectedSemester === "ALL" ? undefined : selectedSemester,
+            })
+          }
+          className="pressable inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--accent-fg)]"
+        >
+          <UploadCloud className="h-4 w-4" />
+          Contribute
+        </button>
       </div>
 
       {/* Step-by-Step Guided Filter Panel */}
@@ -209,14 +209,14 @@ export function LibraryPage() {
         className="space-y-4 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5"
       >
         {/* Search Input */}
-        <div className="flex items-center gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5">
+        <div className="flex min-h-[44px] items-center gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3.5 py-2 focus-within:border-[var(--accent)]">
           <Search className="h-4 w-4 shrink-0 text-[var(--muted)]" />
           <input
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search course code, title, or past paper name (e.g. CE 171, Strength of Materials)..."
-            className="w-full bg-transparent text-sm text-[var(--text)] placeholder:text-[var(--muted)] focus:outline-none"
+            placeholder="Search course code, title, or past paper..."
+            className="w-full min-w-0 bg-transparent text-sm text-[var(--text)] placeholder:text-[var(--muted)] focus:outline-none"
           />
         </div>
 
@@ -225,11 +225,11 @@ export function LibraryPage() {
           <div className="sm:col-span-2">
             <label
               htmlFor="lib-program"
-              className="block text-[11px] font-bold text-[var(--muted)]"
+              className="mb-1 block text-[11px] font-bold text-[var(--muted)]"
             >
               1. Programme / Department
             </label>
-            <select
+            <SelectField
               id="lib-program"
               value={selectedProgram}
               onChange={(e) => {
@@ -239,7 +239,6 @@ export function LibraryPage() {
                     e.target.value === "ALL" ? undefined : e.target.value,
                 });
               }}
-              className="mt-1 min-h-[42px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 text-xs font-semibold text-[var(--text)]"
             >
               <option value="ALL">All UMaT Programmes</option>
               {UMAT_PROGRAMS.map((p) => (
@@ -247,21 +246,20 @@ export function LibraryPage() {
                   {p.code} — {p.name}
                 </option>
               ))}
-            </select>
+            </SelectField>
           </div>
 
           <div>
             <label
               htmlFor="lib-year"
-              className="block text-[11px] font-bold text-[var(--muted)]"
+              className="mb-1 block text-[11px] font-bold text-[var(--muted)]"
             >
               Year Filter
             </label>
-            <select
+            <SelectField
               id="lib-year"
               value={selectedYear}
               onChange={(e) => setSelectedYear(e.target.value)}
-              className="mt-1 min-h-[42px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 text-xs font-semibold text-[var(--text)]"
             >
               <option value="ALL">All Years</option>
               {availableYears
@@ -271,7 +269,7 @@ export function LibraryPage() {
                     {y}
                   </option>
                 ))}
-            </select>
+            </SelectField>
           </div>
         </div>
 
@@ -291,11 +289,12 @@ export function LibraryPage() {
                     preferredLevel: lvl === "ALL" ? undefined : lvl,
                   });
                 }}
-                className={`min-h-[36px] rounded-full px-3.5 text-xs font-semibold transition-colors ${
+                className={cn(
+                  "pressable min-h-[40px] rounded-full px-3.5 text-xs font-semibold",
                   selectedLevel === lvl
                     ? "bg-[var(--accent)] text-[var(--accent-fg)]"
-                    : "border border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)]"
-                }`}
+                    : "border border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)] hover:border-[var(--accent)] hover:text-[var(--text)]"
+                )}
               >
                 {lvl === "ALL" ? "All Levels" : lvl}
               </button>
@@ -304,7 +303,7 @@ export function LibraryPage() {
         </div>
 
         {/* Step 3: Semester & Category Pills */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] pt-3">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-[var(--border)] pt-3">
           <div className="flex flex-wrap gap-1.5">
             {["ALL", ...UMAT_SEMESTERS].map((sem) => (
               <button
@@ -316,11 +315,12 @@ export function LibraryPage() {
                     preferredSemester: sem === "ALL" ? undefined : sem,
                   });
                 }}
-                className={`min-h-[34px] rounded-full px-3 text-xs font-semibold ${
+                className={cn(
+                  "pressable min-h-[40px] rounded-full px-3.5 text-xs font-semibold",
                   selectedSemester === sem
                     ? "bg-[var(--accent-soft)] text-[var(--accent-soft-text)]"
-                    : "border border-[var(--border)] bg-[var(--surface)] text-[var(--muted)]"
-                }`}
+                    : "border border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:border-[var(--accent)]"
+                )}
               >
                 {sem === "ALL" ? "All Semesters" : sem}
               </button>
@@ -340,11 +340,12 @@ export function LibraryPage() {
                 key={t.k}
                 type="button"
                 onClick={() => setTypeFilter(t.k)}
-                className={`min-h-[34px] rounded-full px-3 text-xs font-semibold ${
+                className={cn(
+                  "pressable min-h-[40px] rounded-full px-3.5 text-xs font-semibold",
                   typeFilter === t.k
                     ? "bg-[var(--accent)] text-[var(--accent-fg)]"
-                    : "border border-[var(--border)] bg-[var(--surface)] text-[var(--muted)]"
-                }`}
+                    : "border border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:border-[var(--accent)]"
+                )}
               >
                 {t.label}
               </button>
@@ -353,11 +354,12 @@ export function LibraryPage() {
             <button
               type="button"
               onClick={() => setOnlyMine((v) => !v)}
-              className={`min-h-[34px] rounded-full px-3 text-xs font-semibold ${
+              className={cn(
+                "pressable min-h-[40px] rounded-full px-3.5 text-xs font-semibold",
                 onlyMine
                   ? "bg-[var(--highlight-soft)] text-[var(--highlight)]"
-                  : "border border-[var(--border)] bg-[var(--surface)] text-[var(--muted)]"
-              }`}
+                  : "border border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:border-[var(--accent)]"
+              )}
             >
               Pinned ({progress.selectedCourseIds.length})
             </button>
@@ -367,10 +369,9 @@ export function LibraryPage() {
 
       {/* Breadcrumb & Count Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-[var(--muted)]">
-        <p>
+        <p className="min-w-0 [overflow-wrap:anywhere]">
           <span className="font-semibold text-[var(--text)]">
-            {filteredCourses.length} course
-            {filteredCourses.length === 1 ? "" : "s"}
+            {pluralize(filteredCourses.length, "course")}
           </span>{" "}
           in {activeProgName}
           {selectedLevel !== "ALL" ? ` · ${selectedLevel}` : ""}
@@ -387,7 +388,7 @@ export function LibraryPage() {
           <button
             type="button"
             onClick={resetFilters}
-            className="inline-flex items-center gap-1 font-semibold text-[var(--accent)] hover:underline"
+            className="pressable inline-flex min-h-[36px] items-center gap-1 font-semibold text-[var(--accent)] hover:underline"
           >
             <RotateCcw className="h-3.5 w-3.5" /> Reset Filters
           </button>
@@ -435,11 +436,11 @@ export function LibraryPage() {
               return (
                 <div
                   key={course.id}
-                  className="flex flex-col justify-between rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 transition-colors hover:border-[var(--accent)]"
+                  className="hover-lift flex min-w-0 flex-col justify-between rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 hover:border-[var(--accent)]"
                 >
-                  <div>
+                  <div className="min-w-0">
                     <div className="flex items-start justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-1.5">
+                      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                         <span className="rounded-lg bg-[var(--accent-soft)] px-2.5 py-1 text-xs font-bold text-[var(--accent-soft-text)]">
                           {course.code}
                         </span>
@@ -454,7 +455,7 @@ export function LibraryPage() {
                           </span>
                         )}
                         {examDays !== null && examDays >= 0 && (
-                          <span className="rounded-full bg-[var(--highlight-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--highlight)]">
+                          <span className="tabular-nums rounded-full bg-[var(--highlight-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--highlight)]">
                             Exam {examDays}d
                           </span>
                         )}
@@ -468,11 +469,12 @@ export function LibraryPage() {
                             ? "Remove from My Courses"
                             : "Add to My Courses"
                         }
-                        className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${
+                        className={cn(
+                          "pressable inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border",
                           isSelected
                             ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-soft-text)]"
-                            : "border-[var(--border)] text-[var(--muted)]"
-                        }`}
+                            : "border-[var(--border)] text-[var(--muted)] hover:border-[var(--accent)]"
+                        )}
                       >
                         <Bookmark
                           className="h-4 w-4"
@@ -481,33 +483,40 @@ export function LibraryPage() {
                       </button>
                     </div>
 
-                    <Link to={`/library/${course.id}`} className="mt-3 block">
-                      <h2 className="text-base font-bold text-[var(--text)]">
+                    <Link
+                      to={`/library/${course.id}`}
+                      className="mt-2.5 block min-w-0"
+                    >
+                      <h2 className="text-base font-bold text-[var(--text)] [overflow-wrap:anywhere]">
                         {course.title}
                       </h2>
-                      <p className="mt-1 text-xs text-[var(--muted)]">
+                      <p className="mt-1 text-xs text-[var(--muted)] [overflow-wrap:anywhere]">
                         {course.department}
                       </p>
                     </Link>
                   </div>
 
-                  <div className="mt-4 flex items-center justify-between border-t border-[var(--border)] pt-3">
-                    <div className="flex flex-wrap items-center gap-2.5 text-[11px] text-[var(--muted)]">
-                      <span>{stats.exams} Exams</span>
-                      <span>
+                  <div className="mt-4 flex items-center justify-between gap-2 border-t border-[var(--border)] pt-3">
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-[var(--muted)]">
+                      <span className="tabular-nums">
+                        {pluralize(stats.exams, "Exam")}
+                      </span>
+                      <span className="tabular-nums">
                         {stats.quizzes > 0 ? (
                           <strong className="text-[var(--accent)]">
-                            {stats.quizzes} Quizzes
+                            {pluralize(stats.quizzes, "Quiz", "Quizzes")}
                           </strong>
                         ) : (
                           "Quizzes soon"
                         )}
                       </span>
-                      <span>{stats.materials} Files</span>
+                      <span className="tabular-nums">
+                        {pluralize(stats.materials, "File")}
+                      </span>
                     </div>
                     <Link
                       to={`/library/${course.id}`}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--accent)] hover:underline"
+                      className="pressable inline-flex min-h-[36px] shrink-0 items-center gap-1 text-xs font-semibold text-[var(--accent)] hover:underline"
                     >
                       Open <ArrowRight className="h-3.5 w-3.5" />
                     </Link>
@@ -522,9 +531,10 @@ export function LibraryPage() {
               <button
                 type="button"
                 onClick={() => setVisibleLimit((n) => n + PAGE_SIZE)}
-                className="min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--surface)] px-5 text-xs font-semibold text-[var(--text)] hover:border-[var(--accent)]"
+                className="pressable min-h-[44px] rounded-xl border border-[var(--border)] bg-[var(--surface)] px-5 text-xs font-semibold text-[var(--text)] hover:border-[var(--accent)]"
               >
-                Show More Courses ({filteredCourses.length - visibleCourses.length} remaining)
+                Show More Courses ({filteredCourses.length - visibleCourses.length}{" "}
+                remaining)
               </button>
             </div>
           )}

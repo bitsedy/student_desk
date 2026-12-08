@@ -74,7 +74,7 @@ export function BrandMark({ size = "md", className = "" }: BrandMarkProps) {
  */
 export function LogoLoader({
   size = "md",
-  label = "Loading Student Guide Desk",
+  label = "Loading AskOliver",
   className = "",
 }: {
   size?: "sm" | "md" | "lg";

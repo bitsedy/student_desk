@@ -36,6 +36,10 @@ import {
   isStandaloneMode,
   syncPushRemindersIfSubscribed,
 } from "../lib/push";
+import {
+  WORST_CASE_BRANDING,
+  WORST_CASE_CATALOG,
+} from "../lib/worstCaseFixture";
 
 export interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -109,9 +113,16 @@ interface AppContextValue {
 const AppContext = createContext<AppContextValue | null>(null);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
-  const [catalog, setCatalog] = useState<CatalogData>(() => loadCachedCatalog());
+  const isWorstCaseMode =
+    import.meta.env.DEV &&
+    typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).get("data") === "worst";
+
+  const [catalog, setCatalog] = useState<CatalogData>(() =>
+    isWorstCaseMode ? WORST_CASE_CATALOG : loadCachedCatalog()
+  );
   const [branding, setBranding] = useState<LeaderBranding>(() =>
-    loadCachedBranding()
+    isWorstCaseMode ? WORST_CASE_BRANDING : loadCachedBranding()
   );
   const [progress, setProgress] = useState<StudentProgress>(() => loadProgress());
   const [theme, setTheme] = useState<"light" | "dark">(() => loadTheme());
@@ -175,6 +186,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
+    if (isWorstCaseMode) {
+      setLoading(false);
+      return;
+    }
     let active = true;
     Promise.all([refreshCatalog(), refreshBranding()]).finally(() => {
       if (active) setLoading(false);
@@ -182,7 +197,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return () => {
       active = false;
     };
-  }, [refreshCatalog, refreshBranding]);
+  }, [isWorstCaseMode, refreshCatalog, refreshBranding]);
 
   useEffect(() => {
     const onOnline = () => setOfflineMode(false);

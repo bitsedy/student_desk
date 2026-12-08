@@ -87,7 +87,7 @@ self.addEventListener("push", (event) => {
 
   event.waitUntil(
     self.registration.showNotification(
-      payload.title || "Student Guide Desk",
+      payload.title || "AskOliver",
       options
     )
   );

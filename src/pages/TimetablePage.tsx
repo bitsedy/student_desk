@@ -4,16 +4,20 @@ import {
   Bell,
   BellOff,
   CalendarClock,
+  Check,
   CheckCircle2,
   Play,
   Plus,
   RefreshCw,
+  Search,
   Share,
   Sparkles,
   Trash2,
 } from "lucide-react";
-import type { StudyTechnique } from "../../shared/types";
+import { toast } from "sonner";
+import { UMAT_LEVELS, type StudyTechnique } from "../../shared/types";
 import { useApp } from "../context/AppContext";
+import { cn, pluralize } from "../lib/format";
 import {
   DAY_NAMES,
   FULL_DAY_NAMES,
@@ -28,6 +32,7 @@ import {
   sendTestReminderNotification,
   subscribeDeviceToPush,
 } from "../lib/push";
+import { SelectField } from "../components/ui/SelectField";
 
 const QUARTER_HOUR_TIMES = Array.from({ length: 18 * 4 }, (_, idx) => {
   const totalMin = 6 * 60 + idx * 15; // 06:00 to 23:45
@@ -35,6 +40,8 @@ const QUARTER_HOUR_TIMES = Array.from({ length: 18 * 4 }, (_, idx) => {
   const m = String(totalMin % 60).padStart(2, "0");
   return `${h}:${m}`;
 });
+
+const PICKER_CAP = 40;
 
 export function TimetablePage() {
   const {
@@ -56,6 +63,12 @@ export function TimetablePage() {
 
   const [selectedDay, setSelectedDay] = useState<number>(todayDow);
   const [showBuilder, setShowBuilder] = useState(progress.blocks.length === 0);
+  const [courseSearch, setCourseSearch] = useState("");
+  const [pickerLevel, setPickerLevel] = useState<string>(
+    progress.preferredLevel || "ALL"
+  );
+  const [pickerLimit, setPickerLimit] = useState(PICKER_CAP);
+
   const [preferredWindow, setPreferredWindow] =
     useState<StudyWindow>("evening");
   const [sessionsPerDay, setSessionsPerDay] = useState<1 | 2>(1);
@@ -74,6 +87,29 @@ export function TimetablePage() {
 
   const iosBrowser = isIOSDevice() && !isStandaloneMode();
 
+  const pickerCourses = useMemo(() => {
+    const q = courseSearch.trim().toLowerCase();
+    const list = catalog.courses.filter((c) => {
+      if (pickerLevel !== "ALL" && c.level !== pickerLevel) return false;
+      if (!q) return true;
+      return (
+        c.code.toLowerCase().includes(q) ||
+        c.title.toLowerCase().includes(q) ||
+        c.department.toLowerCase().includes(q)
+      );
+    });
+    return [...list].sort((a, b) => {
+      const aSel = progress.selectedCourseIds.includes(a.id) ? 0 : 1;
+      const bSel = progress.selectedCourseIds.includes(b.id) ? 0 : 1;
+      return aSel - bSel;
+    });
+  }, [
+    catalog.courses,
+    courseSearch,
+    pickerLevel,
+    progress.selectedCourseIds,
+  ]);
+
   const dayBlocks = useMemo(() => {
     return progress.blocks
       .filter((b) => b.dayOfWeek === selectedDay)
@@ -91,6 +127,9 @@ export function TimetablePage() {
     });
     setTimetableBlocks(blocks);
     setShowBuilder(false);
+    toast.success(
+      `Generated ${pluralize(blocks.length, "study slot")} for your week.`
+    );
   };
 
   const handleAddCustom = () => {
@@ -110,6 +149,9 @@ export function TimetablePage() {
     };
     setTimetableBlocks([...progress.blocks, nextBlock]);
     setShowAddCustom(false);
+    toast.success(
+      `Added ${course.code} on ${FULL_DAY_NAMES[selectedDay]} at ${customTime}.`
+    );
   };
 
   const handleEnablePush = async () => {
@@ -120,6 +162,8 @@ export function TimetablePage() {
         blocks: progress.blocks,
       });
       setPushMessage(result.message);
+      if (result.ok) toast.success(result.message);
+      else toast.error(result.message);
     } finally {
       setPushBusy(false);
     }
@@ -130,16 +174,18 @@ export function TimetablePage() {
     try {
       const result = await sendTestReminderNotification(deviceId);
       setPushMessage(result.message);
+      if (result.ok) toast.success(result.message);
+      else toast.error(result.message);
     } finally {
       setPushBusy(false);
     }
   };
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
+        <div className="min-w-0">
           <h1 className="text-2xl font-extrabold text-[var(--text)]">
             Study Timetable
           </h1>
@@ -148,11 +194,11 @@ export function TimetablePage() {
           </p>
         </div>
 
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <button
             type="button"
             onClick={() => setShowBuilder((v) => !v)}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 text-xs font-semibold text-[var(--text)]"
+            className="pressable inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 text-xs font-semibold text-[var(--text)] hover:border-[var(--accent)]"
           >
             <Sparkles className="h-4 w-4 text-[var(--accent)]" />
             {showBuilder ? "Hide Builder" : "Auto-Build"}
@@ -160,7 +206,7 @@ export function TimetablePage() {
           <button
             type="button"
             onClick={() => setShowAddCustom((v) => !v)}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[var(--accent)] px-3.5 text-xs font-semibold text-[var(--accent-fg)]"
+            className="pressable inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[var(--accent)] px-3.5 text-xs font-semibold text-[var(--accent-fg)]"
           >
             <Plus className="h-4 w-4" />
             Add Slot
@@ -168,95 +214,178 @@ export function TimetablePage() {
         </div>
       </div>
 
-      {/* Guided Timetable Builder */}
+      {/* Guided Timetable Builder (Searchable Course Picker replaces 195-pill wall) */}
       {showBuilder && (
         <section
           aria-label="Timetable Builder"
-          className="space-y-4 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5"
+          className="space-y-4 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5"
         >
-          <div>
-            <h2 className="text-base font-bold text-[var(--text)]">
-              1. Pick Courses You Want to Study
-            </h2>
-            <p className="text-xs text-[var(--muted)]">
-              Courses with upcoming exam dates automatically get extra weekly priority.
-            </p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {catalog.courses.map((c) => {
-                const active = progress.selectedCourseIds.includes(c.id);
-                return (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0">
+                <h2 className="text-base font-bold text-[var(--text)]">
+                  1. Pick Courses You Want to Study
+                </h2>
+                <p className="text-xs text-[var(--muted)]">
+                  Courses with upcoming exam dates automatically get extra weekly
+                  priority.
+                </p>
+              </div>
+              <span className="tabular-nums shrink-0 rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 text-xs font-bold text-[var(--accent-soft-text)]">
+                {progress.selectedCourseIds.length} selected
+              </span>
+            </div>
+
+            {/* Search & Level Filter */}
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <div className="flex h-11 flex-1 items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 focus-within:border-[var(--accent)]">
+                <Search className="h-4 w-4 shrink-0 text-[var(--muted)]" />
+                <input
+                  type="search"
+                  value={courseSearch}
+                  onChange={(e) => {
+                    setCourseSearch(e.target.value);
+                    setPickerLimit(PICKER_CAP);
+                  }}
+                  placeholder="Filter courses by code or name..."
+                  className="w-full min-w-0 bg-transparent text-xs text-[var(--text)] placeholder:text-[var(--muted)] focus:outline-none"
+                />
+              </div>
+
+              <div className="flex flex-wrap gap-1.5">
+                {["ALL", ...UMAT_LEVELS].map((lvl) => (
                   <button
-                    key={c.id}
+                    key={lvl}
                     type="button"
-                    onClick={() => toggleCourseSelection(c.id)}
-                    className={`min-h-[38px] rounded-xl border px-3 py-1.5 text-xs font-semibold ${
-                      active
-                        ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-soft-text)]"
-                        : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)]"
-                    }`}
+                    onClick={() => {
+                      setPickerLevel(lvl);
+                      setPickerLimit(PICKER_CAP);
+                    }}
+                    className={cn(
+                      "pressable min-h-[38px] rounded-full px-3 text-[11px] font-semibold",
+                      pickerLevel === lvl
+                        ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                        : "border border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)] hover:border-[var(--accent)]"
+                    )}
                   >
-                    {c.code} · {c.title}
+                    {lvl === "ALL" ? "All" : lvl.replace("Level ", "L")}
                   </button>
-                );
-              })}
+                ))}
+              </div>
+            </div>
+
+            {/* Contained Scrollable Course Picker */}
+            <div className="max-h-64 divide-y divide-[var(--border)] overflow-y-auto rounded-2xl border border-[var(--border)] bg-[var(--surface-2)]">
+              {pickerCourses.length === 0 ? (
+                <p className="p-4 text-center text-xs text-[var(--muted)]">
+                  No courses match your search filter.
+                </p>
+              ) : (
+                pickerCourses.slice(0, pickerLimit).map((c) => {
+                  const active = progress.selectedCourseIds.includes(c.id);
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => toggleCourseSelection(c.id)}
+                      className={cn(
+                        "flex min-h-[44px] w-full items-center justify-between gap-3 px-3.5 py-2 text-left transition-colors",
+                        active
+                          ? "bg-[var(--accent-soft)]/70 text-[var(--text)]"
+                          : "hover:bg-[var(--surface)]"
+                      )}
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-xs font-bold text-[var(--accent)]">
+                            {c.code}
+                          </span>
+                          <span className="text-[11px] text-[var(--muted)]">
+                            {c.level}
+                          </span>
+                        </div>
+                        <p className="truncate text-xs font-semibold text-[var(--text)]">
+                          {c.title}
+                        </p>
+                      </div>
+                      <span
+                        className={cn(
+                          "inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border",
+                          active
+                            ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-fg)]"
+                            : "border-[var(--border)] bg-[var(--surface)] text-transparent"
+                        )}
+                      >
+                        <Check className="h-3.5 w-3.5" />
+                      </span>
+                    </button>
+                  );
+                })
+              )}
+              {pickerCourses.length > pickerLimit && (
+                <button
+                  type="button"
+                  onClick={() => setPickerLimit((n) => n + PICKER_CAP)}
+                  className="w-full py-2.5 text-center text-xs font-semibold text-[var(--accent)] hover:bg-[var(--surface)]"
+                >
+                  Show more ({pickerCourses.length - pickerLimit} remaining)
+                </button>
+              )}
             </div>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-3">
             <div>
-              <label className="block text-xs font-semibold text-[var(--muted)]">
+              <label className="mb-1.5 block text-xs font-semibold text-[var(--muted)]">
                 Preferred Study Window
               </label>
-              <select
+              <SelectField
                 value={preferredWindow}
                 onChange={(e) =>
                   setPreferredWindow(e.target.value as StudyWindow)
                 }
-                className="mt-1.5 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5 text-xs font-semibold text-[var(--text)]"
               >
                 <option value="morning">Morning (07:00 – 10:00)</option>
                 <option value="afternoon">Afternoon (13:30 – 16:30)</option>
                 <option value="evening">Evening (18:00 – 20:45)</option>
                 <option value="night">Night (20:30 – 22:15)</option>
-              </select>
+              </SelectField>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[var(--muted)]">
+              <label className="mb-1.5 block text-xs font-semibold text-[var(--muted)]">
                 Daily Sessions
               </label>
-              <select
+              <SelectField
                 value={sessionsPerDay}
                 onChange={(e) =>
                   setSessionsPerDay(Number(e.target.value) as 1 | 2)
                 }
-                className="mt-1.5 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5 text-xs font-semibold text-[var(--text)]"
               >
                 <option value={1}>1 focused block / day</option>
                 <option value={2}>2 focused blocks / day</option>
-              </select>
+              </SelectField>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[var(--muted)]">
+              <label className="mb-1.5 block text-xs font-semibold text-[var(--muted)]">
                 Block Length
               </label>
-              <select
+              <SelectField
                 value={durationMinutes}
                 onChange={(e) => setDurationMinutes(Number(e.target.value))}
-                className="mt-1.5 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5 text-xs font-semibold text-[var(--text)]"
               >
                 <option value={25}>25 minutes (Pomodoro)</option>
                 <option value={45}>45 minutes (Standard)</option>
                 <option value={60}>60 minutes (Deep Study)</option>
-              </select>
+              </SelectField>
             </div>
           </div>
 
           <button
             type="button"
             onClick={handleGenerate}
-            className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-4 py-2.5 text-sm font-semibold text-[var(--accent-fg)]"
+            className="pressable inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-4 py-2.5 text-sm font-semibold text-[var(--accent-fg)]"
           >
             <CalendarClock className="h-4 w-4" />
             Generate Weekly Timetable
@@ -271,56 +400,56 @@ export function TimetablePage() {
             Add Block on {FULL_DAY_NAMES[selectedDay]}
           </p>
           <div className="grid gap-3 sm:grid-cols-3">
-            <select
+            <SelectField
+              aria-label="Course for custom block"
               value={customCourseId}
               onChange={(e) => setCustomCourseId(e.target.value)}
-              className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5 text-xs font-semibold text-[var(--text)]"
             >
               {catalog.courses.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.code} — {c.title}
                 </option>
               ))}
-            </select>
+            </SelectField>
 
-            <select
+            <SelectField
+              aria-label="Start time"
               value={customTime}
               onChange={(e) => setCustomTime(e.target.value)}
-              className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5 text-xs font-semibold text-[var(--text)]"
             >
               {QUARTER_HOUR_TIMES.map((t) => (
                 <option key={t} value={t}>
                   {t}
                 </option>
               ))}
-            </select>
+            </SelectField>
 
-            <select
+            <SelectField
+              aria-label="Study technique"
               value={customTechnique}
               onChange={(e) =>
                 setCustomTechnique(e.target.value as StudyTechnique)
               }
-              className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5 text-xs font-semibold text-[var(--text)]"
             >
               {Object.entries(TECHNIQUE_LABELS).map(([k, label]) => (
                 <option key={k} value={k}>
                   {label}
                 </option>
               ))}
-            </select>
+            </SelectField>
           </div>
           <div className="flex justify-end gap-2">
             <button
               type="button"
               onClick={() => setShowAddCustom(false)}
-              className="min-h-[38px] rounded-xl border border-[var(--border)] px-3.5 text-xs font-semibold text-[var(--muted)]"
+              className="pressable min-h-[44px] rounded-xl border border-[var(--border)] px-4 text-xs font-semibold text-[var(--muted)]"
             >
               Cancel
             </button>
             <button
               type="button"
               onClick={handleAddCustom}
-              className="min-h-[38px] rounded-xl bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--accent-fg)]"
+              className="pressable min-h-[44px] rounded-xl bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--accent-fg)]"
             >
               Save Slot
             </button>
@@ -328,33 +457,39 @@ export function TimetablePage() {
         </section>
       )}
 
-      {/* Day Tabs (Mon-Sun) */}
-      <div className="grid grid-cols-7 gap-1.5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-1.5">
-        {[1, 2, 3, 4, 5, 6, 0].map((dow) => {
-          const count = progress.blocks.filter((b) => b.dayOfWeek === dow).length;
-          const active = selectedDay === dow;
-          return (
-            <button
-              key={dow}
-              type="button"
-              onClick={() => setSelectedDay(dow)}
-              className={`flex min-h-[48px] flex-col items-center justify-center rounded-xl text-xs font-semibold transition-colors ${
-                active
-                  ? "bg-[var(--accent)] text-[var(--accent-fg)]"
-                  : "text-[var(--muted)] hover:bg-[var(--surface-2)]"
-              }`}
-            >
-              <span>{DAY_NAMES[dow]}</span>
-              <span
-                className={`mt-0.5 text-[10px] ${
-                  active ? "opacity-90" : "text-[var(--muted)]"
-                }`}
+      {/* Day Tabs (Mon-Sun) — Smooth horizontal scroll on narrow mobile, 7-col grid on sm+ */}
+      <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-1.5">
+        <div className="flex gap-1.5 overflow-x-auto pb-0.5 sm:grid sm:grid-cols-7 sm:overflow-visible sm:pb-0">
+          {[1, 2, 3, 4, 5, 6, 0].map((dow) => {
+            const count = progress.blocks.filter(
+              (b) => b.dayOfWeek === dow
+            ).length;
+            const active = selectedDay === dow;
+            return (
+              <button
+                key={dow}
+                type="button"
+                onClick={() => setSelectedDay(dow)}
+                className={cn(
+                  "pressable flex min-h-[52px] min-w-[54px] shrink-0 flex-col items-center justify-center rounded-xl px-1.5 text-xs font-semibold sm:min-w-0",
+                  active
+                    ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                    : "text-[var(--muted)] hover:bg-[var(--surface-2)]"
+                )}
               >
-                {count > 0 ? `${count} slot${count > 1 ? "s" : ""}` : "Rest"}
-              </span>
-            </button>
-          );
-        })}
+                <span>{DAY_NAMES[dow]}</span>
+                <span
+                  className={cn(
+                    "tabular-nums mt-0.5 text-[10px]",
+                    active ? "opacity-95" : "text-[var(--muted)]"
+                  )}
+                >
+                  {count > 0 ? pluralize(count, "slot") : "Rest"}
+                </span>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* Selected Day Schedule */}
@@ -365,7 +500,8 @@ export function TimetablePage() {
               No sessions scheduled on {FULL_DAY_NAMES[selectedDay]}
             </p>
             <p className="mt-1 text-xs text-[var(--muted)]">
-              Use Rest days for catch-up, or tap Add Slot to schedule a study block.
+              Use Rest days for catch-up, or tap Add Slot to schedule a study
+              block.
             </p>
           </div>
         ) : (
@@ -378,9 +514,9 @@ export function TimetablePage() {
             return (
               <div
                 key={block.id}
-                className="flex flex-col justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:flex-row sm:items-center"
+                className="flex min-w-0 flex-col justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:flex-row sm:items-center"
               >
-                <div>
+                <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="tabular-nums rounded-lg bg-[var(--accent-soft)] px-2.5 py-0.5 text-xs font-bold text-[var(--accent-soft-text)]">
                       {block.startTime}
@@ -390,28 +526,36 @@ export function TimetablePage() {
                       {TECHNIQUE_LABELS[block.technique]}
                     </span>
                   </div>
-                  <h3 className="mt-1.5 text-base font-bold text-[var(--text)]">
+                  <h3 className="mt-1.5 text-base font-bold text-[var(--text)] [overflow-wrap:anywhere]">
                     {block.courseCode} — {block.courseTitle}
                   </h3>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={() => navigate(`/learn?course=${block.courseId}`)}
-                    className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[var(--accent)] px-3.5 text-xs font-semibold text-[var(--accent-fg)]"
+                    className="pressable inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--accent-fg)]"
                   >
                     <Play className="h-3.5 w-3.5" /> Start
                   </button>
 
                   <button
                     type="button"
-                    onClick={() => toggleBlockDone(block.id, todayISO)}
-                    className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold ${
+                    onClick={() => {
+                      toggleBlockDone(block.id, todayISO);
+                      toast.success(
+                        doneToday
+                          ? "Marked session incomplete."
+                          : "Checked in! Streak updated."
+                      );
+                    }}
+                    className={cn(
+                      "pressable inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3.5 text-xs font-semibold",
                       doneToday
-                        ? "border-emerald-600 bg-emerald-50 text-emerald-700"
-                        : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--text)]"
-                    }`}
+                        ? "border-transparent bg-[var(--success-soft)] text-[var(--success-text)]"
+                        : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--text)] hover:border-[var(--accent)]"
+                    )}
                   >
                     <CheckCircle2 className="h-3.5 w-3.5" />
                     {doneToday ? "Done" : "Check In"}
@@ -419,9 +563,12 @@ export function TimetablePage() {
 
                   <button
                     type="button"
-                    onClick={() => rescheduleBlock(block.id, nextDow)}
+                    onClick={() => {
+                      rescheduleBlock(block.id, nextDow);
+                      toast.success(`Moved slot to ${FULL_DAY_NAMES[nextDow]}.`);
+                    }}
                     title={`Move to ${DAY_NAMES[nextDow]}`}
-                    className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)] hover:text-[var(--text)]"
+                    className="pressable inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)] hover:border-[var(--accent)] hover:text-[var(--text)]"
                     aria-label={`Reschedule to ${DAY_NAMES[nextDow]}`}
                   >
                     <RefreshCw className="h-4 w-4" />
@@ -435,11 +582,12 @@ export function TimetablePage() {
                         ? "Push reminder active"
                         : "Push reminder paused"
                     }
-                    className={`inline-flex h-9 w-9 items-center justify-center rounded-xl border ${
+                    className={cn(
+                      "pressable inline-flex h-11 w-11 items-center justify-center rounded-xl border",
                       block.notify
                         ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-soft-text)]"
                         : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)]"
-                    }`}
+                    )}
                     aria-label="Toggle push reminder for block"
                   >
                     {block.notify ? (
@@ -451,8 +599,11 @@ export function TimetablePage() {
 
                   <button
                     type="button"
-                    onClick={() => deleteBlock(block.id)}
-                    className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)] hover:text-rose-600"
+                    onClick={() => {
+                      deleteBlock(block.id);
+                      toast("Study block removed.");
+                    }}
+                    className="pressable inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)] hover:border-rose-400 hover:text-[var(--danger-text)]"
                     aria-label="Delete block"
                   >
                     <Trash2 className="h-4 w-4" />
@@ -479,7 +630,8 @@ export function TimetablePage() {
               Phone Study Push Reminders
             </h2>
             <p className="mt-1 text-xs leading-relaxed text-[var(--muted)]">
-              Receive reminders on your phone when a timetable session begins (checked every 15 minutes on published deploys).
+              Receive reminders on your phone when a timetable session begins
+              (checked every 15 minutes on published deploys).
             </p>
 
             {iosBrowser && (
@@ -489,7 +641,8 @@ export function TimetablePage() {
                 </p>
                 <p className="mt-1 text-[var(--muted)]">
                   Tap <Share className="inline h-3.5 w-3.5" /> Share →{" "}
-                  <strong>Add to Home Screen</strong>, then launch Guide Desk from your Home Screen.{" "}
+                  <strong>Add to Home Screen</strong>, then launch AskOliver
+                  from your Home Screen.{" "}
                   <button
                     type="button"
                     onClick={() => setInstallOpen(true)}
@@ -506,7 +659,7 @@ export function TimetablePage() {
                 type="button"
                 disabled={pushBusy}
                 onClick={() => void handleEnablePush()}
-                className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-4 py-2 text-xs font-semibold text-[var(--accent-fg)] disabled:opacity-60"
+                className="pressable inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-4 py-2 text-xs font-semibold text-[var(--accent-fg)] disabled:cursor-not-allowed disabled:bg-[var(--disabled-bg)] disabled:text-[var(--disabled-text)]"
               >
                 <Bell className="h-4 w-4" />
                 Enable Phone Push Alerts
@@ -516,7 +669,7 @@ export function TimetablePage() {
                 type="button"
                 disabled={pushBusy}
                 onClick={() => void handleTestPush()}
-                className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-4 py-2 text-xs font-semibold text-[var(--text)] disabled:opacity-60"
+                className="pressable inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-4 py-2 text-xs font-semibold text-[var(--text)] hover:border-[var(--accent)] disabled:cursor-not-allowed disabled:bg-[var(--disabled-bg)] disabled:text-[var(--disabled-text)]"
               >
                 Send Test Notification
               </button>

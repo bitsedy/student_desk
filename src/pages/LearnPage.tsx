@@ -13,8 +13,11 @@ import {
   Sparkles,
   Trash2,
 } from "lucide-react";
+import { toast } from "sonner";
 import { useApp } from "../context/AppContext";
+import { cn } from "../lib/format";
 import { localDateISO } from "../lib/storage";
+import { SelectField } from "../components/ui/SelectField";
 
 type FocusMode = "warmup" | "pomodoro" | "deep";
 
@@ -141,7 +144,6 @@ export function LearnPage() {
     MODE_CONFIG[initialMode].minutes * 60
   );
   const [running, setRunning] = useState(false);
-  const [sessionToast, setSessionToast] = useState<string | null>(null);
 
   // Manual Review Item Form
   const [newTopicTitle, setNewTopicTitle] = useState("");
@@ -173,7 +175,7 @@ export function LearnPage() {
             courseId || undefined,
             MODE_CONFIG[mode].label
           );
-          setSessionToast(
+          toast.success(
             `Logged ${MODE_CONFIG[mode].minutes} min! Your study streak is updated.`
           );
           return 0;
@@ -188,7 +190,6 @@ export function LearnPage() {
     setRunning(false);
     setMode(next);
     setSecondsLeft(MODE_CONFIG[next].minutes * 60);
-    setSessionToast(null);
   };
 
   const todayISO = localDateISO();
@@ -206,63 +207,69 @@ export function LearnPage() {
       courseId: course?.id || "general",
       courseCode: course?.code || "Study",
       title: newTopicTitle.trim(),
-      note: newTopicNote.trim() || "Review core explanation and solved example.",
+      note:
+        newTopicNote.trim() || "Review core explanation and solved example.",
       difficulty: "hard",
       nextReviewISO: todayISO,
     });
     setNewTopicTitle("");
     setNewTopicNote("");
+    toast.success("Added topic to your spaced-repetition queue.");
   };
 
   const mm = String(Math.floor(secondsLeft / 60)).padStart(2, "0");
   const ss = String(secondsLeft % 60).padStart(2, "0");
 
   return (
-    <div className="space-y-5">
+    <div className="min-w-0 space-y-5">
       <div>
         <h1 className="text-2xl font-extrabold text-[var(--text)]">
           Learn & Focus
         </h1>
         <p className="mt-0.5 text-sm text-[var(--muted)]">
-          Build daily focus habits, practice proven study methods, and review tough topics.
+          Build daily focus habits, practice proven study methods, and review
+          tough topics.
         </p>
       </div>
 
       {/* Segmented Navigation */}
-      <div className="grid grid-cols-3 rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-1">
+      <div className="grid grid-cols-3 gap-1 rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-1">
         <button
           type="button"
           onClick={() => {
             setTab("focus");
             setSearchParams({}, { replace: true });
           }}
-          className={`min-h-[42px] rounded-xl text-xs font-semibold sm:text-sm ${
+          className={cn(
+            "pressable min-h-[44px] rounded-xl px-1.5 text-xs font-semibold sm:text-sm",
             tab === "focus"
               ? "bg-[var(--surface)] text-[var(--text)] shadow-xs"
               : "text-[var(--muted)]"
-          }`}
+          )}
         >
           Focus Timer
         </button>
         <button
           type="button"
           onClick={() => setTab("review")}
-          className={`min-h-[42px] rounded-xl text-xs font-semibold sm:text-sm ${
+          className={cn(
+            "pressable tabular-nums min-h-[44px] rounded-xl px-1.5 text-xs font-semibold sm:text-sm",
             tab === "review"
               ? "bg-[var(--surface)] text-[var(--text)] shadow-xs"
               : "text-[var(--muted)]"
-          }`}
+          )}
         >
           Review ({progress.reviewQueue.length})
         </button>
         <button
           type="button"
           onClick={() => setTab("playbook")}
-          className={`min-h-[42px] rounded-xl text-xs font-semibold sm:text-sm ${
+          className={cn(
+            "pressable min-h-[44px] rounded-xl px-1.5 text-xs font-semibold sm:text-sm",
             tab === "playbook"
               ? "bg-[var(--surface)] text-[var(--text)] shadow-xs"
               : "text-[var(--muted)]"
-          }`}
+          )}
         >
           How to Learn
         </button>
@@ -270,36 +277,36 @@ export function LearnPage() {
 
       {/* FOCUS STUDIO */}
       {tab === "focus" && (
-        <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6 text-center">
+        <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 text-center sm:p-6">
           <div className="mx-auto flex max-w-md flex-wrap justify-center gap-2">
             {(Object.keys(MODE_CONFIG) as FocusMode[]).map((k) => (
               <button
                 key={k}
                 type="button"
                 onClick={() => switchMode(k)}
-                className={`min-h-[38px] rounded-full px-4 text-xs font-semibold ${
+                className={cn(
+                  "pressable min-h-[40px] rounded-full px-4 text-xs font-semibold",
                   mode === k
                     ? "bg-[var(--accent)] text-[var(--accent-fg)]"
-                    : "border border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)]"
-                }`}
+                    : "border border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)] hover:border-[var(--accent)]"
+                )}
               >
                 {MODE_CONFIG[k].label}
               </button>
             ))}
           </div>
 
-          <div className="mx-auto mt-5 max-w-xs">
+          <div className="mx-auto mt-5 max-w-xs text-left">
             <label
               htmlFor="focus-course"
-              className="block text-xs font-semibold text-[var(--muted)]"
+              className="mb-1.5 block text-center text-xs font-semibold text-[var(--muted)]"
             >
               Studying Course
             </label>
-            <select
+            <SelectField
               id="focus-course"
               value={courseId}
               onChange={(e) => setCourseId(e.target.value)}
-              className="mt-1.5 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5 text-xs font-semibold text-[var(--text)]"
             >
               <option value="">General Study Session</option>
               {catalog.courses.map((c) => (
@@ -307,11 +314,11 @@ export function LearnPage() {
                   {c.code} — {c.title}
                 </option>
               ))}
-            </select>
+            </SelectField>
           </div>
 
           <div className="my-7">
-            <p className="tabular-nums text-6xl font-extrabold tracking-tight text-[var(--text)]">
+            <p className="tabular-nums text-5xl font-extrabold tracking-tight text-[var(--text)] sm:text-6xl">
               {mm}:{ss}
             </p>
             <p className="mx-auto mt-2 max-w-md text-xs text-[var(--muted)]">
@@ -319,19 +326,19 @@ export function LearnPage() {
             </p>
           </div>
 
-          <div className="mx-auto flex max-w-sm flex-wrap justify-center gap-2.5">
+          <div className="mx-auto flex max-w-sm flex-wrap items-center justify-center gap-2.5">
             <button
               type="button"
               onClick={() => setRunning((r) => !r)}
-              className="inline-flex min-h-[46px] flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-6 text-sm font-semibold text-[var(--accent-fg)]"
+              className="pressable inline-flex min-h-[46px] min-w-[144px] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[var(--accent)] px-5 text-sm font-semibold text-[var(--accent-fg)]"
             >
               {running ? (
                 <>
-                  <Pause className="h-4 w-4" /> Pause
+                  <Pause className="h-4 w-4 shrink-0" /> Pause
                 </>
               ) : (
                 <>
-                  <Play className="h-4 w-4" /> Start Focus
+                  <Play className="h-4 w-4 shrink-0" /> Start Focus
                 </>
               )}
             </button>
@@ -342,7 +349,7 @@ export function LearnPage() {
                 setRunning(false);
                 setSecondsLeft(MODE_CONFIG[mode].minutes * 60);
               }}
-              className="inline-flex h-[46px] w-[46px] items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)]"
+              className="pressable inline-flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)] hover:border-[var(--accent)] hover:text-[var(--text)]"
               aria-label="Reset timer"
             >
               <RotateCcw className="h-4 w-4" />
@@ -363,21 +370,16 @@ export function LearnPage() {
                   courseId || undefined,
                   MODE_CONFIG[mode].label
                 );
-                setSessionToast(
+                toast.success(
                   `Logged ${elapsed} min! Keep returning daily to strengthen recall.`
                 );
               }}
-              className="inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-4 text-xs font-semibold text-[var(--text)]"
+              className="pressable inline-flex min-h-[46px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-4 text-xs font-semibold text-[var(--text)] hover:border-[var(--accent)]"
             >
-              <Check className="h-4 w-4 text-emerald-600" /> Log Done
+              <Check className="h-4 w-4 shrink-0 text-[var(--success-text)]" />
+              Log Done
             </button>
           </div>
-
-          {sessionToast && (
-            <p className="mt-4 text-xs font-semibold text-emerald-600">
-              {sessionToast}
-            </p>
-          )}
         </section>
       )}
 
@@ -394,21 +396,21 @@ export function LearnPage() {
                 value={newTopicTitle}
                 onChange={(e) => setNewTopicTitle(e.target.value)}
                 placeholder="Topic or Past Question (e.g. Bayes Theorem Q4)"
-                className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5 text-xs text-[var(--text)]"
+                className="h-11 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3.5 text-xs text-[var(--text)] placeholder:text-[var(--muted)] focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
               />
               <input
                 type="text"
                 value={newTopicNote}
                 onChange={(e) => setNewTopicNote(e.target.value)}
                 placeholder="Quick cue or formula hint..."
-                className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5 text-xs text-[var(--text)]"
+                className="h-11 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3.5 text-xs text-[var(--text)] placeholder:text-[var(--muted)] focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
               />
             </div>
             <button
               type="button"
               onClick={handleAddManualReview}
               disabled={!newTopicTitle.trim()}
-              className="mt-3 inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--accent-fg)] disabled:opacity-50"
+              className="pressable mt-3 inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--accent-fg)] disabled:cursor-not-allowed disabled:bg-[var(--disabled-bg)] disabled:text-[var(--disabled-text)]"
             >
               <Plus className="h-4 w-4" /> Add to Review Queue
             </button>
@@ -421,7 +423,8 @@ export function LearnPage() {
                 Your review queue is clear
               </p>
               <p className="mt-1 text-xs text-[var(--muted)]">
-                While solving past questions in Library, flag tricky items to review them here automatically.
+                While solving past questions in Library, flag tricky items to
+                review them here automatically.
               </p>
             </div>
           ) : (
@@ -434,35 +437,39 @@ export function LearnPage() {
                     className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4"
                   >
                     <div className="flex items-start justify-between gap-3">
-                      <div>
+                      <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="rounded-md bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-bold text-[var(--accent-soft-text)]">
                             {item.courseCode}
                           </span>
                           <span
-                            className={`text-[11px] font-semibold ${
+                            className={cn(
+                              "text-[11px] font-semibold",
                               isDue
                                 ? "text-[var(--highlight)]"
                                 : "text-[var(--muted)]"
-                            }`}
+                            )}
                           >
                             {isDue
                               ? "Due for review"
                               : `Next: ${item.nextReviewISO}`}
                           </span>
                         </div>
-                        <h3 className="mt-1.5 text-sm font-bold text-[var(--text)]">
+                        <h3 className="mt-1.5 text-sm font-bold text-[var(--text)] [overflow-wrap:anywhere]">
                           {item.title}
                         </h3>
-                        <p className="mt-1 text-xs text-[var(--muted)]">
+                        <p className="mt-1 text-xs text-[var(--muted)] [overflow-wrap:anywhere]">
                           {item.note}
                         </p>
                       </div>
 
                       <button
                         type="button"
-                        onClick={() => removeReviewItem(item.id)}
-                        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[var(--muted)] hover:text-rose-600"
+                        onClick={() => {
+                          removeReviewItem(item.id);
+                          toast("Removed from review queue.");
+                        }}
+                        className="pressable inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--border)] text-[var(--muted)] hover:border-rose-400 hover:text-[var(--danger-text)]"
                         aria-label="Delete review item"
                       >
                         <Trash2 className="h-4 w-4" />
@@ -473,21 +480,21 @@ export function LearnPage() {
                       <button
                         type="button"
                         onClick={() => gradeReviewItem(item.id, "hard")}
-                        className="min-h-[36px] rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 text-xs font-semibold text-[var(--text)]"
+                        className="pressable min-h-[44px] rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3.5 text-xs font-semibold text-[var(--text)] hover:border-[var(--accent)]"
                       >
                         Still Hard (+1d)
                       </button>
                       <button
                         type="button"
                         onClick={() => gradeReviewItem(item.id, "medium")}
-                        className="min-h-[36px] rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 text-xs font-semibold text-[var(--text)]"
+                        className="pressable min-h-[44px] rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3.5 text-xs font-semibold text-[var(--text)] hover:border-[var(--accent)]"
                       >
                         Good (+3d)
                       </button>
                       <button
                         type="button"
                         onClick={() => gradeReviewItem(item.id, "mastered")}
-                        className="min-h-[36px] rounded-xl bg-[var(--accent-soft)] px-3 text-xs font-semibold text-[var(--accent-soft-text)]"
+                        className="pressable min-h-[44px] rounded-xl bg-[var(--accent-soft)] px-3.5 text-xs font-semibold text-[var(--accent-soft-text)]"
                       >
                         Mastered (+7d)
                       </button>
@@ -509,7 +516,7 @@ export function LearnPage() {
               className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5"
             >
               <div className="flex items-start gap-3">
-                <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent-soft-text)]">
+                <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent-soft-text)]">
                   {card.id === "five-min-rule" ? (
                     <Clock className="h-4.5 w-4.5" />
                   ) : card.id === "active-recall" ? (
@@ -518,7 +525,7 @@ export function LearnPage() {
                     <Sparkles className="h-4.5 w-4.5" />
                   )}
                 </span>
-                <div className="flex-1">
+                <div className="min-w-0 flex-1">
                   <h2 className="text-base font-bold text-[var(--text)]">
                     {card.title}
                   </h2>
@@ -537,7 +544,7 @@ export function LearnPage() {
                         setTab("focus");
                       }
                     }}
-                    className="mt-3 inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[var(--accent-soft)] px-3.5 text-xs font-semibold text-[var(--accent-soft-text)]"
+                    className="pressable mt-3 inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[var(--accent-soft)] px-4 text-xs font-semibold text-[var(--accent-soft-text)]"
                   >
                     {card.actionLabel}
                     <ArrowRight className="h-3.5 w-3.5" />

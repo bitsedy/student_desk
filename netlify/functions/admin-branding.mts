@@ -20,7 +20,7 @@ export default async (req: Request) => {
     ...current,
     enabled:
       typeof patch.enabled === "boolean" ? patch.enabled : current.enabled,
-    appName: (patch.appName ?? current.appName).trim() || "Student Guide Desk",
+    appName: (patch.appName ?? current.appName).trim() || "AskOliver",
     appSubtitle: (patch.appSubtitle ?? current.appSubtitle).trim(),
     attributionLabel:
       (patch.attributionLabel ?? current.attributionLabel).trim() ||

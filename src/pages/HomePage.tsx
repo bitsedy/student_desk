@@ -16,6 +16,7 @@ import {
 import { UMAT_LEVELS } from "../../shared/types";
 import { UMAT_PROGRAMS } from "../../shared/umatPrograms";
 import { useApp } from "../context/AppContext";
+import { pluralize } from "../lib/format";
 import {
   DAY_NAMES,
   TECHNIQUE_LABELS,
@@ -25,6 +26,7 @@ import {
   localDateISO,
 } from "../lib/storage";
 import { LeaderAttributionCard } from "../components/common/LeaderBrandingView";
+import { SelectField } from "../components/ui/SelectField";
 
 export function HomePage() {
   const {
@@ -135,7 +137,7 @@ export function HomePage() {
     <div className="space-y-6">
       {/* Header & Install Pill */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
+        <div className="min-w-0">
           <h1 className="text-2xl font-extrabold text-[var(--text)]">
             Study Desk
           </h1>
@@ -149,7 +151,7 @@ export function HomePage() {
           <button
             type="button"
             onClick={() => void triggerInstallPrompt()}
-            className="inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 text-xs font-semibold text-[var(--text)] hover:border-[var(--accent)]"
+            className="pressable inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-xs font-semibold text-[var(--text)] hover:border-[var(--accent)]"
           >
             Install as App
           </button>
@@ -159,15 +161,17 @@ export function HomePage() {
       {/* Quick UMaT Profile Selector (Zero Login) */}
       <section
         aria-label="Your UMaT Programme & Level"
-        className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4"
+        className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5"
       >
         <div className="flex items-center gap-2 text-xs font-bold text-[var(--text)]">
-          <GraduationCap className="h-4 w-4 text-[var(--accent)]" />
-          <span>My UMaT Study Path (Instant Personalization — No Login)</span>
+          <GraduationCap className="h-4 w-4 shrink-0 text-[var(--accent)]" />
+          <span className="min-w-0">
+            My UMaT Study Path (Instant Personalization — No Login)
+          </span>
         </div>
 
         <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
-          <select
+          <SelectField
             aria-label="Select your UMaT Programme"
             value={selectedProgram}
             onChange={(e) =>
@@ -176,7 +180,6 @@ export function HomePage() {
                   e.target.value === "ALL" ? undefined : e.target.value,
               })
             }
-            className="min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 text-xs font-semibold text-[var(--text)]"
           >
             <option value="ALL">All UMaT Programmes</option>
             {UMAT_PROGRAMS.map((p) => (
@@ -184,9 +187,9 @@ export function HomePage() {
                 {p.code} — {p.name}
               </option>
             ))}
-          </select>
+          </SelectField>
 
-          <select
+          <SelectField
             aria-label="Select your Level"
             value={selectedLevel}
             onChange={(e) =>
@@ -195,7 +198,6 @@ export function HomePage() {
                   e.target.value === "ALL" ? undefined : e.target.value,
               })
             }
-            className="min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 text-xs font-semibold text-[var(--text)]"
           >
             <option value="ALL">All Levels (100 – 400)</option>
             {UMAT_LEVELS.map((lvl) => (
@@ -203,30 +205,30 @@ export function HomePage() {
                 {lvl}
               </option>
             ))}
-          </select>
+          </SelectField>
         </div>
 
-        <div className="mt-3 grid grid-cols-2 gap-2.5">
+        <div className="mt-3 grid grid-cols-1 gap-2.5 min-[380px]:grid-cols-2">
           <Link
             to="/library"
-            className="flex min-h-[44px] items-center justify-between rounded-xl bg-[var(--accent-soft)] px-3.5 py-2.5 text-xs font-bold text-[var(--accent-soft-text)] hover:opacity-95"
+            className="pressable flex min-h-[44px] items-center justify-between gap-2 rounded-xl bg-[var(--accent-soft)] px-3.5 py-2.5 text-xs font-bold text-[var(--accent-soft-text)] hover:opacity-95"
           >
-            <span className="inline-flex items-center gap-2">
-              <BookOpen className="h-4 w-4" />
-              Past Exams & Handouts
+            <span className="inline-flex min-w-0 items-center gap-2">
+              <BookOpen className="h-4 w-4 shrink-0" />
+              <span className="truncate">Past Exams & Notes</span>
             </span>
-            <ArrowRight className="h-3.5 w-3.5" />
+            <ArrowRight className="h-3.5 w-3.5 shrink-0" />
           </Link>
 
           <Link
             to="/quizzes"
-            className="flex min-h-[44px] items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3.5 py-2.5 text-xs font-bold text-[var(--text)] hover:border-[var(--accent)]"
+            className="pressable flex min-h-[44px] items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3.5 py-2.5 text-xs font-bold text-[var(--text)] hover:border-[var(--accent)]"
           >
-            <span className="inline-flex items-center gap-2">
-              <ClipboardCheck className="h-4 w-4 text-[var(--highlight)]" />
-              Past Quizzes (Tests)
+            <span className="inline-flex min-w-0 items-center gap-2">
+              <ClipboardCheck className="h-4 w-4 shrink-0 text-[var(--highlight)]" />
+              <span className="truncate">Past Quizzes (Tests)</span>
             </span>
-            <ArrowRight className="h-3.5 w-3.5" />
+            <ArrowRight className="h-3.5 w-3.5 shrink-0" />
           </Link>
         </div>
       </section>
@@ -250,7 +252,7 @@ export function HomePage() {
             </span>
           </div>
 
-          <h2 className="mt-3 text-xl font-bold text-[var(--text)]">
+          <h2 className="mt-3 text-xl font-bold text-[var(--text)] [overflow-wrap:anywhere]">
             {nextBlock.block.courseCode} — {nextBlock.block.courseTitle}
           </h2>
 
@@ -260,9 +262,9 @@ export function HomePage() {
               onClick={() =>
                 navigate(`/learn?course=${nextBlock.block.courseId}`)
               }
-              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-4 py-2.5 text-sm font-semibold text-[var(--accent-fg)] transition-transform active:scale-[0.98] sm:flex-none"
+              className="pressable inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[var(--accent)] px-4 py-2.5 text-sm font-semibold text-[var(--accent-fg)] sm:flex-none"
             >
-              <Play className="h-4 w-4" />
+              <Play className="h-4 w-4 shrink-0" />
               Start Session
             </button>
 
@@ -273,9 +275,9 @@ export function HomePage() {
                   `/learn?warmup=1&course=${nextBlock.block.courseId}`
                 )
               }
-              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-4 py-2.5 text-sm font-semibold text-[var(--text)] transition-transform active:scale-[0.98]"
+              className="pressable inline-flex min-h-[44px] items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-4 py-2.5 text-sm font-semibold text-[var(--text)] hover:border-[var(--accent)]"
             >
-              <Timer className="h-4 w-4 text-[var(--highlight)]" />
+              <Timer className="h-4 w-4 shrink-0 text-[var(--highlight)]" />
               5-Min Warmup
             </button>
 
@@ -283,9 +285,9 @@ export function HomePage() {
               <button
                 type="button"
                 onClick={() => toggleBlockDone(nextBlock.block.id, today)}
-                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-xs font-semibold text-[var(--muted)] hover:border-emerald-600 hover:text-emerald-600"
+                className="pressable inline-flex min-h-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-xs font-semibold text-[var(--muted)] hover:border-[var(--accent)] hover:text-[var(--text)]"
               >
-                <CheckCircle2 className="h-4 w-4" />
+                <CheckCircle2 className="h-4 w-4 shrink-0" />
                 Mark Done
               </button>
             )}
@@ -311,7 +313,7 @@ export function HomePage() {
             <button
               type="button"
               onClick={() => navigate("/timetable")}
-              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-5 py-2.5 text-sm font-semibold text-[var(--accent-fg)] transition-transform active:scale-[0.98]"
+              className="pressable inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-5 py-2.5 text-sm font-semibold text-[var(--accent-fg)]"
             >
               Create Study Timetable
               <ArrowRight className="h-4 w-4" />
@@ -319,7 +321,7 @@ export function HomePage() {
             <button
               type="button"
               onClick={() => navigate("/learn?tab=playbook")}
-              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-4 py-2.5 text-sm font-semibold text-[var(--text)]"
+              className="pressable inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-4 py-2.5 text-sm font-semibold text-[var(--text)] hover:border-[var(--accent)]"
             >
               Learn Study Techniques
             </button>
@@ -330,24 +332,24 @@ export function HomePage() {
       {/* Consistency Strip */}
       <section
         aria-label="Consistency Summary"
-        className="grid grid-cols-3 gap-3"
+        className="grid grid-cols-3 gap-2.5 sm:gap-3"
       >
-        <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5">
-          <div className="flex items-center gap-1.5 text-xs font-medium text-[var(--muted)]">
-            <Flame className="h-4 w-4 text-[var(--highlight)]" />
-            <span>Streak</span>
+        <div className="min-w-0 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 sm:p-3.5">
+          <div className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--muted)] sm:text-xs">
+            <Flame className="h-4 w-4 shrink-0 text-[var(--highlight)]" />
+            <span className="truncate">Streak</span>
           </div>
-          <p className="tabular-nums mt-1.5 text-xl font-bold text-[var(--text)]">
+          <p className="tabular-nums mt-1.5 text-lg font-bold text-[var(--text)] sm:text-xl">
             {progress.streakDays}d
           </p>
         </div>
 
-        <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5">
-          <div className="flex items-center gap-1.5 text-xs font-medium text-[var(--muted)]">
-            <CheckCircle2 className="h-4 w-4 text-[var(--accent)]" />
-            <span>This Week</span>
+        <div className="min-w-0 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 sm:p-3.5">
+          <div className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--muted)] sm:text-xs">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--accent)]" />
+            <span className="truncate">This Week</span>
           </div>
-          <p className="tabular-nums mt-1.5 text-xl font-bold text-[var(--text)]">
+          <p className="tabular-nums mt-1.5 text-lg font-bold text-[var(--text)] sm:text-xl">
             {commitment.totalCount > 0 ? `${commitment.percentage}%` : "—"}
           </p>
         </div>
@@ -355,13 +357,13 @@ export function HomePage() {
         <button
           type="button"
           onClick={() => navigate("/timetable")}
-          className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5 text-left hover:border-[var(--accent)]"
+          className="pressable min-w-0 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 text-left hover:border-[var(--accent)] sm:p-3.5"
         >
-          <div className="flex items-center gap-1.5 text-xs font-medium text-[var(--muted)]">
-            <CalendarClock className="h-4 w-4 text-[var(--accent)]" />
-            <span>Next Exam</span>
+          <div className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--muted)] sm:text-xs">
+            <CalendarClock className="h-4 w-4 shrink-0 text-[var(--accent)]" />
+            <span className="truncate">Next Exam</span>
           </div>
-          <p className="tabular-nums mt-1.5 truncate text-xl font-bold text-[var(--text)]">
+          <p className="tabular-nums mt-1.5 truncate text-lg font-bold text-[var(--text)] sm:text-xl">
             {nearestExam
               ? nearestExam.days === 0
                 ? "Today"
@@ -374,7 +376,7 @@ export function HomePage() {
       {/* No-Guilt Missed Session Recovery */}
       {missedBlock && (
         <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--highlight-soft)] p-4">
-          <div>
+          <div className="min-w-0">
             <p className="text-xs font-semibold text-[var(--text)]">
               Missed {missedBlock.courseCode} yesterday?
             </p>
@@ -385,7 +387,7 @@ export function HomePage() {
           <button
             type="button"
             onClick={() => rescheduleBlock(missedBlock.id, todayDow)}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[var(--surface)] px-3.5 py-2 text-xs font-semibold text-[var(--text)] shadow-xs"
+            className="pressable inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[var(--surface)] px-3.5 py-2 text-xs font-semibold text-[var(--text)] shadow-xs"
           >
             <RefreshCw className="h-3.5 w-3.5" />
             Move to Today
@@ -396,10 +398,10 @@ export function HomePage() {
       {/* Due Review Queue */}
       {dueReviews.length > 0 && (
         <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
-          <div>
+          <div className="min-w-0">
             <p className="text-sm font-bold text-[var(--text)]">
-              {dueReviews.length} tricky topic{dueReviews.length > 1 ? "s" : ""}{" "}
-              ready for quick review
+              {pluralize(dueReviews.length, "tricky topic")} ready for quick
+              review
             </p>
             <p className="text-xs text-[var(--muted)]">
               Short 3-minute recall prevents forgetting before exam week.
@@ -408,7 +410,7 @@ export function HomePage() {
           <button
             type="button"
             onClick={() => navigate("/learn?tab=review")}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[var(--accent-soft)] px-4 py-2 text-xs font-semibold text-[var(--accent-soft-text)]"
+            className="pressable inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[var(--accent-soft)] px-4 py-2 text-xs font-semibold text-[var(--accent-soft-text)]"
           >
             Review Now
             <ArrowRight className="h-3.5 w-3.5" />
@@ -418,7 +420,7 @@ export function HomePage() {
 
       {/* Quick Course Shelf */}
       <section aria-label="Courses">
-        <div className="mb-3 flex items-center justify-between">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-base font-bold text-[var(--text)]">
             {progress.selectedCourseIds.length > 0
               ? "My Pinned Courses"
@@ -428,9 +430,10 @@ export function HomePage() {
           </h2>
           <Link
             to="/library"
-            className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--accent)] hover:underline"
+            className="inline-flex min-h-[36px] items-center gap-1 text-xs font-semibold text-[var(--accent)] hover:underline"
           >
-            Browse All ({catalog.courses.length}) <ArrowRight className="h-3.5 w-3.5" />
+            Browse All ({catalog.courses.length.toLocaleString()})
+            <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </div>
 
@@ -443,10 +446,10 @@ export function HomePage() {
               <Link
                 key={course.id}
                 to={`/library/${course.id}`}
-                className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 transition-colors hover:border-[var(--accent)]"
+                className="hover-lift pressable flex min-w-0 items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 hover:border-[var(--accent)]"
               >
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="inline-block rounded-md bg-[var(--surface-2)] px-2 py-0.5 text-[11px] font-bold text-[var(--accent)]">
                       {course.code}
                     </span>
@@ -454,12 +457,16 @@ export function HomePage() {
                       {course.level}
                     </span>
                   </div>
-                  <h3 className="mt-1.5 truncate text-sm font-bold text-[var(--text)]">
+                  <h3 className="mt-1.5 line-clamp-2 text-sm font-bold text-[var(--text)] [overflow-wrap:anywhere]">
                     {course.title}
                   </h3>
                   <p className="mt-0.5 text-xs text-[var(--muted)]">
                     {count > 0
-                      ? `${count} past paper${count > 1 ? "s" : ""} & files`
+                      ? pluralize(
+                          count,
+                          "past paper & file",
+                          "past papers & files"
+                        )
                       : "Will be available soon"}
                   </p>
                 </div>

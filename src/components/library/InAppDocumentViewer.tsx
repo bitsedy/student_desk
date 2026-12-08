@@ -4,6 +4,7 @@ import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { AlertCircle, UploadCloud, ZoomIn, ZoomOut } from "lucide-react";
 import type { Course, ResourceItem } from "../../../shared/types";
 import { useApp } from "../../context/AppContext";
+import { pluralize } from "../../lib/format";
 import { LogoLoader } from "../common/BrandMark";
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
@@ -13,10 +14,16 @@ const PAGE_BATCH = 10;
 interface PdfPageCanvasProps {
   pdfDoc: pdfjsLib.PDFDocumentProxy;
   pageNumber: number;
-  scale: number;
+  containerWidth: number;
+  zoom: number;
 }
 
-function PdfPageCanvas({ pdfDoc, pageNumber, scale }: PdfPageCanvasProps) {
+function PdfPageCanvas({
+  pdfDoc,
+  pageNumber,
+  containerWidth,
+  zoom,
+}: PdfPageCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
@@ -28,7 +35,13 @@ function PdfPageCanvas({ pdfDoc, pageNumber, scale }: PdfPageCanvasProps) {
       if (cancelled || !canvasRef.current) return;
 
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const viewport = page.getViewport({ scale });
+      const baseViewport = page.getViewport({ scale: 1 });
+      const horizontalChrome = containerWidth < 640 ? 20 : 40;
+      const availableWidth = Math.max(240, containerWidth - horizontalChrome);
+      const fitScale = Math.max(0.35, availableWidth / baseViewport.width);
+      const effectiveScale = fitScale * zoom;
+      const viewport = page.getViewport({ scale: effectiveScale });
+
       const canvas = canvasRef.current;
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
@@ -56,11 +69,11 @@ function PdfPageCanvas({ pdfDoc, pageNumber, scale }: PdfPageCanvasProps) {
       cancelled = true;
       renderTask?.cancel();
     };
-  }, [pdfDoc, pageNumber, scale]);
+  }, [pdfDoc, pageNumber, containerWidth, zoom]);
 
   return (
-    <div className="overflow-hidden rounded-xl border border-[var(--border)] bg-white shadow-xs">
-      <canvas ref={canvasRef} className="block max-w-full" />
+    <div className="shrink-0 overflow-hidden rounded-xl border border-[var(--border)] bg-white shadow-xs">
+      <canvas ref={canvasRef} className="block" />
     </div>
   );
 }
@@ -73,6 +86,7 @@ export function InAppDocumentViewer({
   course?: Course;
 }) {
   const { openContributeModal } = useApp();
+  const viewportRef = useRef<HTMLDivElement | null>(null);
   const previewUrl = resource.previewUrl || "";
   const isImage =
     resource.mimeType?.startsWith("image/") ||
@@ -87,15 +101,31 @@ export function InAppDocumentViewer({
   const [textBody, setTextBody] = useState<string | null>(null);
   const [pdfDoc, setPdfDoc] = useState<pdfjsLib.PDFDocumentProxy | null>(null);
   const [renderedPages, setRenderedPages] = useState(PAGE_BATCH);
-  const [scale, setScale] = useState(() =>
-    window.innerWidth < 640 ? 0.95 : 1.2
+  const [zoom, setZoom] = useState(1);
+  const [containerWidth, setContainerWidth] = useState(() =>
+    typeof window !== "undefined" ? Math.min(window.innerWidth, 860) : 360
   );
+
+  useEffect(() => {
+    const el = viewportRef.current;
+    if (!el) return;
+    const measure = () => {
+      const nextWidth = Math.round(el.clientWidth);
+      if (nextWidth > 0) setContainerWidth(nextWidth);
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [pdfDoc]);
 
   useEffect(() => {
     setPdfDoc(null);
     setTextBody(null);
     setErrorMsg(null);
     setRenderedPages(PAGE_BATCH);
+    setZoom(1);
 
     if (!previewUrl) {
       setLoading(false);
@@ -181,7 +211,8 @@ export function InAppDocumentViewer({
           {errorMsg}
         </p>
         <p className="mt-1 max-w-md text-xs text-[var(--muted)]">
-          Everything stays inside Student Guide Desk—never redirected out. If you have an unlocked copy, submit it below for admin review.
+          Everything stays inside AskOliver—never redirected out. If
+          you have an unlocked copy, submit it below for admin review.
         </p>
         <button
           type="button"
@@ -196,7 +227,7 @@ export function InAppDocumentViewer({
               category: resource.category,
             })
           }
-          className="mt-4 inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--accent-fg)]"
+          className="pressable mt-4 inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--accent-fg)]"
         >
           <UploadCloud className="h-4 w-4" />
           Contribute Unlocked Copy
@@ -220,7 +251,7 @@ export function InAppDocumentViewer({
   if (isText && textBody !== null) {
     return (
       <div className="h-full overflow-y-auto p-4 sm:p-6">
-        <pre className="mx-auto max-w-3xl whitespace-pre-wrap rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 font-sans text-sm leading-relaxed text-[var(--text)]">
+        <pre className="mx-auto max-w-3xl whitespace-pre-wrap rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 font-sans text-sm leading-relaxed text-[var(--text)] [overflow-wrap:anywhere]">
           {textBody}
         </pre>
       </div>
@@ -233,32 +264,37 @@ export function InAppDocumentViewer({
   const shownCount = Math.min(pageCount, renderedPages);
 
   return (
-    <div className="flex h-full flex-col">
-      {/* Clean Zoom & Page Toolbar */}
-      <div className="flex items-center justify-between border-b border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-xs">
-        <span className="font-semibold text-[var(--muted)]">
-          {pageCount} page{pageCount === 1 ? "" : "s"}
+    <div className="flex h-full min-w-0 flex-col">
+      {/* Fit-Width & Zoom Toolbar */}
+      <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs sm:px-4">
+        <span className="tabular-nums font-semibold text-[var(--muted)]">
+          {pluralize(pageCount, "page")}
         </span>
         <div className="flex items-center gap-1.5">
           <button
             type="button"
-            onClick={() => setScale((s) => Math.max(0.6, +(s - 0.15).toFixed(2)))}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text)]"
+            onClick={() =>
+              setZoom((z) => Math.max(0.6, +(z - 0.2).toFixed(2)))
+            }
+            className="pressable inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text)] hover:border-[var(--accent)]"
             aria-label="Zoom out"
           >
             <ZoomOut className="h-4 w-4" />
           </button>
           <button
             type="button"
-            onClick={() => setScale(1.1)}
-            className="min-h-[32px] rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2.5 text-[11px] font-semibold text-[var(--text)]"
+            onClick={() => setZoom(1)}
+            className="pressable tabular-nums inline-flex min-h-[40px] items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 text-[11px] font-semibold text-[var(--text)] hover:border-[var(--accent)]"
+            title="Reset to fit screen width"
           >
-            {Math.round(scale * 100)}%
+            {zoom === 1 ? "Fit" : `${Math.round(zoom * 100)}%`}
           </button>
           <button
             type="button"
-            onClick={() => setScale((s) => Math.min(2.4, +(s + 0.15).toFixed(2)))}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text)]"
+            onClick={() =>
+              setZoom((z) => Math.min(2.2, +(z + 0.2).toFixed(2)))
+            }
+            className="pressable inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text)] hover:border-[var(--accent)]"
             aria-label="Zoom in"
           >
             <ZoomIn className="h-4 w-4" />
@@ -267,14 +303,21 @@ export function InAppDocumentViewer({
       </div>
 
       {/* Scrollable In-App Canvas Pages */}
-      <div className="flex-1 overflow-y-auto p-3 sm:p-5">
-        <div className="mx-auto flex max-w-full flex-col items-center gap-4">
+      <div ref={viewportRef} className="min-w-0 flex-1 overflow-auto p-2.5 sm:p-5">
+        <div
+          className={
+            zoom > 1
+              ? "inline-flex min-w-full flex-col items-center gap-4"
+              : "mx-auto flex w-full flex-col items-center gap-4"
+          }
+        >
           {Array.from({ length: shownCount }, (_, i) => i + 1).map((num) => (
             <PdfPageCanvas
               key={`${resource.id}-${num}`}
               pdfDoc={pdfDoc}
               pageNumber={num}
-              scale={scale}
+              containerWidth={Math.min(containerWidth, 860)}
+              zoom={zoom}
             />
           ))}
 
@@ -282,7 +325,7 @@ export function InAppDocumentViewer({
             <button
               type="button"
               onClick={() => setRenderedPages((n) => n + PAGE_BATCH)}
-              className="min-h-[40px] rounded-xl border border-[var(--border)] bg-[var(--surface)] px-5 text-xs font-semibold text-[var(--text)] hover:border-[var(--accent)]"
+              className="pressable min-h-[44px] rounded-xl border border-[var(--border)] bg-[var(--surface)] px-5 text-xs font-semibold text-[var(--text)] hover:border-[var(--accent)]"
             >
               Load More Pages ({pageCount - shownCount} remaining)
             </button>
