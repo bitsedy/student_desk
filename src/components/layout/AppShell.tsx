@@ -75,6 +75,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="min-h-screen bg-[var(--bg)] text-[var(--text)] md:flex">
       <Toaster
         position="top-center"
+        offset={{ top: 68 }}
+        mobileOffset={{ top: 68 }}
         theme={theme}
         richColors
         closeButton
@@ -263,7 +265,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 end={end}
                 className={({ isActive }) =>
                   cn(
-                    "pressable flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[11px] font-semibold",
+                    "pressable flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-xl px-0.5 text-[10px] font-semibold min-[360px]:px-1 min-[360px]:text-[11px]",
                     isActive
                       ? "text-[var(--accent)]"
                       : "text-[var(--muted)] hover:text-[var(--text)]"

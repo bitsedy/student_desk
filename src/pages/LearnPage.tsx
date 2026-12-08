@@ -285,7 +285,7 @@ export function LearnPage() {
                 type="button"
                 onClick={() => switchMode(k)}
                 className={cn(
-                  "pressable min-h-[40px] rounded-full px-4 text-xs font-semibold",
+                  "pressable min-h-[44px] rounded-full px-4 text-xs font-semibold",
                   mode === k
                     ? "bg-[var(--accent)] text-[var(--accent-fg)]"
                     : "border border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)] hover:border-[var(--accent)]"

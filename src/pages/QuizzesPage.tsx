@@ -206,7 +206,7 @@ export function QuizzesPage() {
               type="button"
               onClick={() => setSelectedSemester(sem)}
               className={cn(
-                "pressable min-h-[40px] rounded-full px-3.5 text-xs font-semibold",
+                "pressable min-h-[44px] rounded-full px-3.5 text-xs font-semibold",
                 selectedSemester === sem
                   ? "bg-[var(--accent-soft)] text-[var(--accent-soft-text)]"
                   : "border border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)] hover:border-[var(--accent)]"
@@ -252,7 +252,7 @@ export function QuizzesPage() {
             {availableQuizEntries.map(({ resource, course }) => (
               <div
                 key={resource.id}
-                className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4"
+                className="flex min-w-0 flex-col gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="flex min-w-0 flex-1 items-start gap-3">
                   <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent-soft-text)]">
@@ -278,7 +278,7 @@ export function QuizzesPage() {
                 <button
                   type="button"
                   onClick={() => setActiveResource(resource)}
-                  className="pressable inline-flex min-h-[44px] shrink-0 items-center rounded-xl bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--accent-fg)]"
+                  className="pressable inline-flex min-h-[44px] w-full shrink-0 items-center justify-center rounded-xl bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--accent-fg)] sm:w-auto"
                 >
                   Open & Practice
                 </button>
@@ -348,7 +348,7 @@ export function QuizzesPage() {
                         category: "past_quiz",
                       })
                     }
-                    className="pressable inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 text-[11px] font-semibold text-[var(--text)] hover:border-[var(--accent)]"
+                    className="pressable inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 text-[11px] font-semibold text-[var(--text)] hover:border-[var(--accent)]"
                   >
                     <UploadCloud className="h-3.5 w-3.5 text-[var(--accent)]" />
                     Contribute Quiz
@@ -356,7 +356,7 @@ export function QuizzesPage() {
 
                   <Link
                     to={`/library/${course.id}?tab=quizzes`}
-                    className="pressable inline-flex min-h-[36px] shrink-0 items-center gap-1 text-xs font-semibold text-[var(--accent)] hover:underline"
+                    className="pressable inline-flex min-h-[44px] shrink-0 items-center gap-1 text-xs font-semibold text-[var(--accent)] hover:underline"
                   >
                     View Course <ArrowRight className="h-3.5 w-3.5" />
                   </Link>

@@ -457,9 +457,9 @@ export function TimetablePage() {
         </section>
       )}
 
-      {/* Day Tabs (Mon-Sun) — Smooth horizontal scroll on narrow mobile, 7-col grid on sm+ */}
+      {/* Day Tabs (Mon-Sun) — Clean 7-column week strip without horizontal scrollbar */}
       <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-1.5">
-        <div className="flex gap-1.5 overflow-x-auto pb-0.5 sm:grid sm:grid-cols-7 sm:overflow-visible sm:pb-0">
+        <div className="grid grid-cols-7 gap-1">
           {[1, 2, 3, 4, 5, 6, 0].map((dow) => {
             const count = progress.blocks.filter(
               (b) => b.dayOfWeek === dow
@@ -470,21 +470,27 @@ export function TimetablePage() {
                 key={dow}
                 type="button"
                 onClick={() => setSelectedDay(dow)}
+                aria-label={`${FULL_DAY_NAMES[dow]} (${count > 0 ? pluralize(count, "slot") : "Rest"})`}
                 className={cn(
-                  "pressable flex min-h-[52px] min-w-[54px] shrink-0 flex-col items-center justify-center rounded-xl px-1.5 text-xs font-semibold sm:min-w-0",
+                  "pressable flex min-h-[52px] min-w-0 flex-col items-center justify-center rounded-xl px-0.5 text-[11px] font-semibold sm:px-1.5 sm:text-xs",
                   active
                     ? "bg-[var(--accent)] text-[var(--accent-fg)]"
                     : "text-[var(--muted)] hover:bg-[var(--surface-2)]"
                 )}
               >
-                <span>{DAY_NAMES[dow]}</span>
+                <span className="truncate">{DAY_NAMES[dow]}</span>
                 <span
                   className={cn(
                     "tabular-nums mt-0.5 text-[10px]",
                     active ? "opacity-95" : "text-[var(--muted)]"
                   )}
                 >
-                  {count > 0 ? pluralize(count, "slot") : "Rest"}
+                  <span className="sm:hidden">
+                    {count > 0 ? count : "·"}
+                  </span>
+                  <span className="hidden sm:inline">
+                    {count > 0 ? pluralize(count, "slot") : "Rest"}
+                  </span>
                 </span>
               </button>
             );
@@ -531,83 +537,87 @@ export function TimetablePage() {
                   </h3>
                 </div>
 
-                <div className="flex shrink-0 flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => navigate(`/learn?course=${block.courseId}`)}
-                    className="pressable inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--accent-fg)]"
-                  >
-                    <Play className="h-3.5 w-3.5" /> Start
-                  </button>
+                <div className="flex shrink-0 flex-col gap-2 sm:flex-row sm:items-center">
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => navigate(`/learn?course=${block.courseId}`)}
+                      className="pressable inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--accent-fg)] sm:flex-none"
+                    >
+                      <Play className="h-3.5 w-3.5" /> Start
+                    </button>
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      toggleBlockDone(block.id, todayISO);
-                      toast.success(
+                    <button
+                      type="button"
+                      onClick={() => {
+                        toggleBlockDone(block.id, todayISO);
+                        toast.success(
+                          doneToday
+                            ? "Marked session incomplete."
+                            : "Checked in! Streak updated."
+                        );
+                      }}
+                      className={cn(
+                        "pressable inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border px-3.5 text-xs font-semibold sm:flex-none",
                         doneToday
-                          ? "Marked session incomplete."
-                          : "Checked in! Streak updated."
-                      );
-                    }}
-                    className={cn(
-                      "pressable inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3.5 text-xs font-semibold",
-                      doneToday
-                        ? "border-transparent bg-[var(--success-soft)] text-[var(--success-text)]"
-                        : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--text)] hover:border-[var(--accent)]"
-                    )}
-                  >
-                    <CheckCircle2 className="h-3.5 w-3.5" />
-                    {doneToday ? "Done" : "Check In"}
-                  </button>
+                          ? "border-transparent bg-[var(--success-soft)] text-[var(--success-text)]"
+                          : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--text)] hover:border-[var(--accent)]"
+                      )}
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      {doneToday ? "Done" : "Check In"}
+                    </button>
+                  </div>
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      rescheduleBlock(block.id, nextDow);
-                      toast.success(`Moved slot to ${FULL_DAY_NAMES[nextDow]}.`);
-                    }}
-                    title={`Move to ${DAY_NAMES[nextDow]}`}
-                    className="pressable inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)] hover:border-[var(--accent)] hover:text-[var(--text)]"
-                    aria-label={`Reschedule to ${DAY_NAMES[nextDow]}`}
-                  >
-                    <RefreshCw className="h-4 w-4" />
-                  </button>
+                  <div className="flex items-center justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        rescheduleBlock(block.id, nextDow);
+                        toast.success(`Moved slot to ${FULL_DAY_NAMES[nextDow]}.`);
+                      }}
+                      title={`Move to ${DAY_NAMES[nextDow]}`}
+                      className="pressable inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)] hover:border-[var(--accent)] hover:text-[var(--text)]"
+                      aria-label={`Reschedule to ${DAY_NAMES[nextDow]}`}
+                    >
+                      <RefreshCw className="h-4 w-4" />
+                    </button>
 
-                  <button
-                    type="button"
-                    onClick={() => toggleBlockNotify(block.id)}
-                    title={
-                      block.notify
-                        ? "Push reminder active"
-                        : "Push reminder paused"
-                    }
-                    className={cn(
-                      "pressable inline-flex h-11 w-11 items-center justify-center rounded-xl border",
-                      block.notify
-                        ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-soft-text)]"
-                        : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)]"
-                    )}
-                    aria-label="Toggle push reminder for block"
-                  >
-                    {block.notify ? (
-                      <Bell className="h-4 w-4" />
-                    ) : (
-                      <BellOff className="h-4 w-4" />
-                    )}
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => toggleBlockNotify(block.id)}
+                      title={
+                        block.notify
+                          ? "Push reminder active"
+                          : "Push reminder paused"
+                      }
+                      className={cn(
+                        "pressable inline-flex h-11 w-11 items-center justify-center rounded-xl border",
+                        block.notify
+                          ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-soft-text)]"
+                          : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)]"
+                      )}
+                      aria-label="Toggle push reminder for block"
+                    >
+                      {block.notify ? (
+                        <Bell className="h-4 w-4" />
+                      ) : (
+                        <BellOff className="h-4 w-4" />
+                      )}
+                    </button>
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      deleteBlock(block.id);
-                      toast("Study block removed.");
-                    }}
-                    className="pressable inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)] hover:border-rose-400 hover:text-[var(--danger-text)]"
-                    aria-label="Delete block"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        deleteBlock(block.id);
+                        toast("Study block removed.");
+                      }}
+                      className="pressable inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)] hover:border-rose-400 hover:text-[var(--danger-text)]"
+                      aria-label="Delete block"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
                 </div>
               </div>
             );

@@ -215,7 +215,7 @@ export function HomePage() {
           >
             <span className="inline-flex min-w-0 items-center gap-2">
               <BookOpen className="h-4 w-4 shrink-0" />
-              <span className="truncate">Past Exams & Notes</span>
+              <span className="whitespace-nowrap">Past Exams</span>
             </span>
             <ArrowRight className="h-3.5 w-3.5 shrink-0" />
           </Link>
@@ -226,7 +226,7 @@ export function HomePage() {
           >
             <span className="inline-flex min-w-0 items-center gap-2">
               <ClipboardCheck className="h-4 w-4 shrink-0 text-[var(--highlight)]" />
-              <span className="truncate">Past Quizzes (Tests)</span>
+              <span className="whitespace-nowrap">Past Quizzes</span>
             </span>
             <ArrowRight className="h-3.5 w-3.5 shrink-0" />
           </Link>
@@ -363,7 +363,13 @@ export function HomePage() {
             <CalendarClock className="h-4 w-4 shrink-0 text-[var(--accent)]" />
             <span className="truncate">Next Exam</span>
           </div>
-          <p className="tabular-nums mt-1.5 truncate text-lg font-bold text-[var(--text)] sm:text-xl">
+          <p
+            className={`tabular-nums mt-1.5 font-bold text-[var(--text)] ${
+              nearestExam
+                ? "text-lg sm:text-xl"
+                : "text-sm leading-7 sm:text-lg sm:leading-7"
+            }`}
+          >
             {nearestExam
               ? nearestExam.days === 0
                 ? "Today"
@@ -430,7 +436,7 @@ export function HomePage() {
           </h2>
           <Link
             to="/library"
-            className="inline-flex min-h-[36px] items-center gap-1 text-xs font-semibold text-[var(--accent)] hover:underline"
+            className="inline-flex min-h-[44px] items-center gap-1 text-xs font-semibold text-[var(--accent)] hover:underline"
           >
             Browse All ({catalog.courses.length.toLocaleString()})
             <ArrowRight className="h-3.5 w-3.5" />

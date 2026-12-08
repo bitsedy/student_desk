@@ -1,12 +1,12 @@
 # Graph Report - Student_Guide_Desk  (2026-12-08)
 
 ## Corpus Check
-- 64 files · ~67,499 words
+- 64 files · ~67,954 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 3 file(s) not represented in the graph (top: (none) 1, .toml 1, .css 1)
 
 ## Summary
-- 371 nodes · 1005 edges · 14 communities (13 shown, 1 thin omitted)
+- 374 nodes · 1013 edges · 14 communities (13 shown, 1 thin omitted)
 - Extraction: 100% EXTRACTED · 0% INFERRED · 0% AMBIGUOUS
 - Token cost: 0 input · 0 output
 
@@ -33,8 +33,8 @@
 5. `@netlify/functions` - 18 edges
 6. `lucide-react` - 18 edges
 7. `AppShell()` - 17 edges
-8. `compilerOptions` - 17 edges
-9. `SelectField()` - 16 edges
+8. `SelectField()` - 17 edges
+9. `compilerOptions` - 17 edges
 10. `DialogShell()` - 15 edges
 
 ## Surprising Connections (you probably didn't know these)
@@ -55,24 +55,24 @@
 ## Communities (14 total, 1 thin omitted)
 
 ### Community 0 - "Community 0"
-Cohesion: 0.05
-Nodes (58): config, config, config, config, DriveFileEntry, config, VALID_CATEGORIES, BRANDING_EXTENSIONS (+50 more)
+Cohesion: 0.06
+Nodes (55): config, config, config, config, DriveFileEntry, config, VALID_CATEGORIES, BRANDING_EXTENSIONS (+47 more)
 
 ### Community 1 - "Community 1"
-Cohesion: 0.12
-Nodes (42): lucide-react, react, react-router-dom, UMAT_LEVELS, UMAT_SEMESTERS, PROGRAM_BY_CODE, App(), AvailableSoonCard() (+34 more)
+Cohesion: 0.08
+Nodes (57): DEFAULT_BRANDING, DEFAULT_CATALOG, CatalogData, ExamDate, LeaderBranding, PushReminderSlot, ReviewItem, StudentProgress (+49 more)
 
 ### Community 2 - "Community 2"
-Cohesion: 0.09
-Nodes (46): DEFAULT_BRANDING, DEFAULT_CATALOG, CatalogData, ExamDate, LeaderBranding, PushReminderSlot, ReviewItem, StudentProgress (+38 more)
+Cohesion: 0.12
+Nodes (38): lucide-react, react, react-router-dom, Course, ResourceItem, UMAT_LEVELS, UMAT_PROGRAMS, App() (+30 more)
 
 ### Community 3 - "Community 3"
 Cohesion: 0.07
 Nodes (35): crc32(), CRC_TABLE, drawIcon(), encodePng(), insideRoundedRect(), makeChunk(), outDir, BLOCKED_DRIVE_IDS (+27 more)
 
 ### Community 4 - "Community 4"
-Cohesion: 0.15
-Nodes (29): sonner, AccentKey, BrandLogoSvg(), BrandMark(), BrandMarkProps, LogoLoader(), LogoLoadingScreen(), EmblemImage() (+21 more)
+Cohesion: 0.16
+Nodes (28): sonner, AccentKey, UMAT_SEMESTERS, BrandLogoSvg(), BrandMark(), BrandMarkProps, LogoLoader(), LogoLoadingScreen() (+20 more)
 
 ### Community 5 - "Community 5"
 Cohesion: 0.10
@@ -113,16 +113,16 @@ Nodes (6): scripts, build, dev, generate:icons, preview, typecheck
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `@netlify/functions` connect `Community 0` to `Community 11`, `Community 6`, `Community 7`?**
-  _High betweenness centrality (0.108) - this node is a cross-community bridge._
+  _High betweenness centrality (0.107) - this node is a cross-community bridge._
 - **Should `Community 0` be split into smaller, more focused modules?**
-  _Cohesion score 0.05379746835443038 - nodes in this community are weakly interconnected._
-- **Why does `react` connect `Community 1` to `Community 2`, `Community 4`, `Community 6`, `Community 7`?**
+  _Cohesion score 0.05570745044429255 - nodes in this community are weakly interconnected._
+- **Why does `react` connect `Community 2` to `Community 1`, `Community 4`, `Community 6`, `Community 7`?**
   _High betweenness centrality (0.063) - this node is a cross-community bridge._
 - **Should `Community 1` be split into smaller, more focused modules?**
-  _Cohesion score 0.12220205686630368 - nodes in this community are weakly interconnected._
-- **Why does `lucide-react` connect `Community 1` to `Community 4`, `Community 6`, `Community 7`?**
+  _Cohesion score 0.07936507936507936 - nodes in this community are weakly interconnected._
+- **Why does `lucide-react` connect `Community 2` to `Community 1`, `Community 4`, `Community 6`, `Community 7`?**
   _High betweenness centrality (0.039) - this node is a cross-community bridge._
 - **Should `Community 2` be split into smaller, more focused modules?**
-  _Cohesion score 0.09049773755656108 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.1222921034241789 - nodes in this community are weakly interconnected._
 - **Should `Community 3` be split into smaller, more focused modules?**
-  _Cohesion score 0.07317073170731707 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.07439024390243902 - nodes in this community are weakly interconnected._

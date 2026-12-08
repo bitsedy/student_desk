@@ -215,7 +215,7 @@ export function LibraryPage() {
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search course code, title, or past paper..."
+            placeholder="Search courses or past papers..."
             className="w-full min-w-0 bg-transparent text-sm text-[var(--text)] placeholder:text-[var(--muted)] focus:outline-none"
           />
         </div>
@@ -290,7 +290,7 @@ export function LibraryPage() {
                   });
                 }}
                 className={cn(
-                  "pressable min-h-[40px] rounded-full px-3.5 text-xs font-semibold",
+                  "pressable min-h-[44px] rounded-full px-3.5 text-xs font-semibold",
                   selectedLevel === lvl
                     ? "bg-[var(--accent)] text-[var(--accent-fg)]"
                     : "border border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)] hover:border-[var(--accent)] hover:text-[var(--text)]"
@@ -316,7 +316,7 @@ export function LibraryPage() {
                   });
                 }}
                 className={cn(
-                  "pressable min-h-[40px] rounded-full px-3.5 text-xs font-semibold",
+                  "pressable min-h-[44px] rounded-full px-3.5 text-xs font-semibold",
                   selectedSemester === sem
                     ? "bg-[var(--accent-soft)] text-[var(--accent-soft-text)]"
                     : "border border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:border-[var(--accent)]"
@@ -341,7 +341,7 @@ export function LibraryPage() {
                 type="button"
                 onClick={() => setTypeFilter(t.k)}
                 className={cn(
-                  "pressable min-h-[40px] rounded-full px-3.5 text-xs font-semibold",
+                  "pressable min-h-[44px] rounded-full px-3.5 text-xs font-semibold",
                   typeFilter === t.k
                     ? "bg-[var(--accent)] text-[var(--accent-fg)]"
                     : "border border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:border-[var(--accent)]"
@@ -355,7 +355,7 @@ export function LibraryPage() {
               type="button"
               onClick={() => setOnlyMine((v) => !v)}
               className={cn(
-                "pressable min-h-[40px] rounded-full px-3.5 text-xs font-semibold",
+                "pressable min-h-[44px] rounded-full px-3.5 text-xs font-semibold",
                 onlyMine
                   ? "bg-[var(--highlight-soft)] text-[var(--highlight)]"
                   : "border border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:border-[var(--accent)]"
@@ -516,7 +516,7 @@ export function LibraryPage() {
                     </div>
                     <Link
                       to={`/library/${course.id}`}
-                      className="pressable inline-flex min-h-[36px] shrink-0 items-center gap-1 text-xs font-semibold text-[var(--accent)] hover:underline"
+                      className="pressable inline-flex min-h-[44px] shrink-0 items-center gap-1 text-xs font-semibold text-[var(--accent)] hover:underline"
                     >
                       Open <ArrowRight className="h-3.5 w-3.5" />
                     </Link>

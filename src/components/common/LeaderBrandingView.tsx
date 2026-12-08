@@ -151,7 +151,7 @@ export function LeaderInitiativePill({
           <p className="text-[10px] font-medium leading-tight text-[var(--muted)]">
             {branding.attributionLabel}
           </p>
-          <p className="mt-0.5 text-xs font-bold leading-snug text-[var(--text)] [overflow-wrap:anywhere]">
+          <p className="mt-0.5 break-words text-xs font-bold leading-snug text-[var(--text)]">
             {branding.leaderName}
           </p>
         </div>
@@ -211,7 +211,7 @@ export function LeaderAttributionCard({
       aria-label="Initiative Attribution"
       className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5"
     >
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="flex flex-col gap-3.5 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 flex-1 items-center gap-3.5">
           <PortraitAvatar
             src={branding.portraitUrl}
@@ -224,18 +224,18 @@ export function LeaderAttributionCard({
             <p className="text-xs font-medium text-[var(--muted)]">
               {branding.attributionLabel}
             </p>
-            <h3 className="text-base font-bold text-[var(--text)] [overflow-wrap:anywhere]">
+            <h3 className="break-words text-base font-bold text-[var(--text)]">
               {branding.leaderName}
             </h3>
             {branding.leaderRole && (
-              <p className="text-xs text-[var(--muted)] [overflow-wrap:anywhere]">
+              <p className="break-words text-xs text-[var(--muted)]">
                 {branding.leaderRole}
               </p>
             )}
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-2.5">
+        <div className="flex shrink-0 items-center justify-between gap-2.5 border-t border-[var(--border)] pt-3 sm:justify-end sm:border-t-0 sm:pt-0">
           <EmblemImage
             src={branding.emblemUrl}
             alt={`${branding.leaderName} emblem`}
