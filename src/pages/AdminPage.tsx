@@ -95,6 +95,11 @@ export function AdminPage() {
   const [resYear, setResYear] = useState("2025");
   const [resDesc, setResDesc] = useState("");
   const [resLinkUrl, setResLinkUrl] = useState("");
+  const [resAnswerUrl, setResAnswerUrl] = useState("");
+  const [resAnswerText, setResAnswerText] = useState("");
+  const [resAnswerBlobKey, setResAnswerBlobKey] = useState("");
+  const [resAnswerFileName, setResAnswerFileName] = useState("");
+  const [resAnswerMimeType, setResAnswerMimeType] = useState("");
   const [bulkLinksText, setBulkLinksText] = useState("");
   const [filterCourseId, setFilterCourseId] = useState("ALL");
 
@@ -106,11 +111,17 @@ export function AdminPage() {
   }, [branding]);
 
   useEffect(() => {
-    if (catalog.courses.length > 0 && !resCourseId) {
+    if (catalog.courses.length === 0) return;
+    if (!resCourseId || !catalog.courses.some((c) => c.id === resCourseId)) {
       setResCourseId(catalog.courses[0].id);
+    }
+    if (
+      !importCourseId ||
+      !catalog.courses.some((c) => c.id === importCourseId)
+    ) {
       setImportCourseId(catalog.courses[0].id);
     }
-  }, [catalog.courses, resCourseId]);
+  }, [catalog.courses, resCourseId, importCourseId]);
 
   const notifyResult = (msg: string, isError = false) => {
     setFeedback(msg);
@@ -220,6 +231,7 @@ export function AdminPage() {
           code: courseCode,
           title: courseTitle,
           department: progObj?.name || "General & University Core",
+          campus: "essikado",
           programs: [courseProgram],
           level: courseLevel,
           semester: courseSemester,
@@ -326,6 +338,45 @@ export function AdminPage() {
     };
   };
 
+  const clearAnswerFields = () => {
+    setResAnswerUrl("");
+    setResAnswerText("");
+    setResAnswerBlobKey("");
+    setResAnswerFileName("");
+    setResAnswerMimeType("");
+  };
+
+  const getAnswerPayload = () => ({
+    answerRawUrl: resAnswerUrl.trim() || undefined,
+    answerText: resAnswerText.trim() || undefined,
+    answerBlobKey: resAnswerBlobKey || undefined,
+    answerFileName: resAnswerFileName || undefined,
+    answerMimeType: resAnswerMimeType || undefined,
+  });
+
+  const handleAnswerFileUpload = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setBusy(true);
+    setFeedback(null);
+    try {
+      const { ok, data: uploadData } = await uploadAdminFile(file, "resource");
+      if (!ok || !uploadData.blobKey) {
+        notifyResult(uploadData.error || "Answer file upload failed.", true);
+        return;
+      }
+      setResAnswerBlobKey(uploadData.blobKey);
+      setResAnswerFileName(uploadData.fileName || file.name);
+      setResAnswerMimeType(uploadData.mimeType || file.type);
+      notifyResult(`Answer file "${file.name}" attached and ready to save.`);
+    } finally {
+      e.target.value = "";
+      setBusy(false);
+    }
+  };
+
   const handleDirectFileUpload = async (
     e: React.ChangeEvent<HTMLInputElement>
   ) => {
@@ -356,6 +407,7 @@ export function AdminPage() {
           fileName: uploadData.fileName,
           mimeType: uploadData.mimeType,
           fileSize: uploadData.fileSize,
+          ...getAnswerPayload(),
         }),
       });
       const saveData = (await saveRes.json()) as {
@@ -369,6 +421,7 @@ export function AdminPage() {
       if (saveData.catalog) setCatalogDirect(saveData.catalog);
       setResTitle("");
       setResDesc("");
+      clearAnswerFields();
       notifyResult(`Uploaded "${file.name}" directly to AskOliver.`);
     } finally {
       e.target.value = "";
@@ -392,6 +445,7 @@ export function AdminPage() {
           yearOrTerm: resYear,
           description: resDesc,
           rawUrl: resLinkUrl.trim(),
+          ...getAnswerPayload(),
         }),
       });
       const data = (await res.json()) as {
@@ -406,6 +460,7 @@ export function AdminPage() {
       setResTitle("");
       setResLinkUrl("");
       setResDesc("");
+      clearAnswerFields();
       notifyResult("Resource link saved.");
     } finally {
       setBusy(false);
@@ -805,6 +860,7 @@ export function AdminPage() {
                 <option value="past_quiz">Past Quiz</option>
                 <option value="past_test">Past Test / CA</option>
                 <option value="past_exam">Past Exam</option>
+                <option value="watch_out">Watch Out (Possible Exam Questions)</option>
                 <option value="handout">Course Handout</option>
                 <option value="ppt">PowerPoint / Slides</option>
                 <option value="project">Project Presentation</option>
@@ -835,6 +891,69 @@ export function AdminPage() {
                 className="h-11 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3.5 text-xs text-[var(--text)] placeholder:text-[var(--muted)]"
               />
             </div>
+
+            {/* Optional Answers Section */}
+            <details className="rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-4">
+              <summary className="cursor-pointer select-none text-xs font-bold text-[var(--text)]">
+                Attach Answers (Optional)
+                {(resAnswerUrl.trim() ||
+                  resAnswerBlobKey ||
+                  resAnswerText.trim()) && (
+                  <span className="ml-2 rounded-md bg-[var(--accent-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--accent-soft-text)]">
+                    Attached
+                  </span>
+                )}
+              </summary>
+              <div className="mt-3 space-y-3">
+                <div className="flex flex-col gap-2.5 sm:flex-row">
+                  <input
+                    type="url"
+                    value={resAnswerUrl}
+                    onChange={(e) => setResAnswerUrl(e.target.value)}
+                    placeholder="Answer Google Drive / File URL..."
+                    className="h-10 flex-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 text-xs text-[var(--text)] placeholder:text-[var(--muted)]"
+                  />
+                  <label className="pressable inline-flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 text-xs font-semibold text-[var(--accent)] hover:border-[var(--accent)]">
+                    <Upload className="h-3.5 w-3.5" />
+                    {resAnswerBlobKey ? "Replace Answer File" : "Upload Answer File"}
+                    <input
+                      type="file"
+                      disabled={busy}
+                      onChange={(e) => void handleAnswerFileUpload(e)}
+                      accept=".pdf,.ppt,.pptx,.doc,.docx,.txt,.md,.csv,.png,.jpg,.jpeg,.webp"
+                      className="hidden"
+                    />
+                  </label>
+                </div>
+
+                {resAnswerBlobKey && (
+                  <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-[11px]">
+                    <span className="truncate font-semibold text-[var(--text)]">
+                      Uploaded answer file: {resAnswerFileName || resAnswerBlobKey}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setResAnswerBlobKey("");
+                        setResAnswerFileName("");
+                        setResAnswerMimeType("");
+                      }}
+                      className="shrink-0 font-semibold text-[var(--danger-text)] hover:underline"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                )}
+
+                <textarea
+                  rows={3}
+                  value={resAnswerText}
+                  onChange={(e) => setResAnswerText(e.target.value)}
+                  placeholder="Optional written answers, marking scheme notes, or solution hints..."
+                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 text-xs text-[var(--text)] placeholder:text-[var(--muted)]"
+                />
+              </div>
+            </details>
 
             {/* Direct Upload Zone */}
             <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-[var(--border)] bg-[var(--surface-2)] p-5 text-center transition-colors hover:border-[var(--accent)]">
@@ -934,9 +1053,21 @@ export function AdminPage() {
                     className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3.5 py-2.5"
                   >
                     <div className="min-w-0 flex-1">
-                      <p className="text-xs font-bold text-[var(--text)] [overflow-wrap:anywhere]">
-                        {r.title}
-                      </p>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <p className="text-xs font-bold text-[var(--text)] [overflow-wrap:anywhere]">
+                          {r.title}
+                        </p>
+                        {r.category === "watch_out" && (
+                          <span className="rounded-md bg-[var(--highlight-soft)] px-2 py-0.5 text-[10px] font-bold tracking-wide text-[var(--highlight)]">
+                            WATCH OUT
+                          </span>
+                        )}
+                        {(r.answerPreviewUrl || r.answerText) && (
+                          <span className="rounded-md bg-[var(--accent-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--accent-soft-text)]">
+                            Answers
+                          </span>
+                        )}
+                      </div>
                       <p className="text-[11px] text-[var(--muted)]">
                         {c?.code || "Course"} · {r.category} · {r.source}
                       </p>
@@ -1020,9 +1151,14 @@ export function AdminPage() {
             onSubmit={(e) => void handleCreateCourse(e)}
             className="space-y-3 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5"
           >
-            <h2 className="text-base font-bold text-[var(--text)]">
-              Create New Course
-            </h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-base font-bold text-[var(--text)]">
+                Create New Course
+              </h2>
+              <span className="rounded-lg bg-[var(--accent-soft)] px-2.5 py-1 text-[11px] font-bold text-[var(--accent-soft-text)]">
+                Essikado Campus (SRID)
+              </span>
+            </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <input
                 required

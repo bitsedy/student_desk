@@ -6,6 +6,7 @@ import {
   CalendarClock,
   CheckCircle2,
   ClipboardCheck,
+  Download,
   Flame,
   GraduationCap,
   Play,
@@ -13,7 +14,7 @@ import {
   Sparkles,
   Timer,
 } from "lucide-react";
-import { UMAT_LEVELS } from "../../shared/types";
+import { UMAT_LEVELS, type UmatCampus } from "../../shared/types";
 import { UMAT_PROGRAMS } from "../../shared/umatPrograms";
 import { useApp } from "../context/AppContext";
 import { pluralize } from "../lib/format";
@@ -25,8 +26,33 @@ import {
   daysUntilISO,
   localDateISO,
 } from "../lib/storage";
-import { LeaderAttributionCard } from "../components/common/LeaderBrandingView";
+import {
+  CampusSelector,
+  MainCampusUnavailableCard,
+} from "../components/common/CampusSelector";
+import {
+  LeaderAttributionCard,
+  PortraitAvatar,
+} from "../components/common/LeaderBrandingView";
 import { SelectField } from "../components/ui/SelectField";
+
+function matchesStrictProgram(
+  course: { code: string; programs?: string[] },
+  selectedProgram: string
+): boolean {
+  if (selectedProgram === "ALL") return true;
+  if (selectedProgram === "GEN") {
+    return (
+      Boolean(course.programs?.includes("GEN")) ||
+      course.code.startsWith("GN ") ||
+      course.code.startsWith("UMaT ")
+    );
+  }
+  return (
+    course.code.toUpperCase().startsWith(`${selectedProgram.toUpperCase()} `) ||
+    (course.programs?.length === 1 && course.programs[0] === selectedProgram)
+  );
+}
 
 export function HomePage() {
   const {
@@ -39,6 +65,7 @@ export function HomePage() {
     rescheduleBlock,
     setInitiativeOpen,
     setAcademicProfile,
+    openContributeModal,
   } = useApp();
   const navigate = useNavigate();
 
@@ -48,8 +75,25 @@ export function HomePage() {
   const yesterdayDow = (todayDow + 6) % 7;
   const yesterdayISO = addDaysISO(today, -1);
 
+  const selectedCampus: UmatCampus = progress.preferredCampus || "essikado";
   const selectedProgram = progress.preferredProgram || "ALL";
   const selectedLevel = progress.preferredLevel || "ALL";
+
+  const essikadoCourses = useMemo(
+    () =>
+      catalog.courses.filter((c) => (c.campus || "essikado") === "essikado"),
+    [catalog.courses]
+  );
+
+  const essikadoCourseIds = useMemo(
+    () => new Set(essikadoCourses.map((c) => c.id)),
+    [essikadoCourses]
+  );
+
+  const essikadoResources = useMemo(
+    () => catalog.resources.filter((r) => essikadoCourseIds.has(r.courseId)),
+    [catalog.resources, essikadoCourseIds]
+  );
 
   const commitment = useMemo(
     () => calculateWeeklyCommitment(progress.blocks),
@@ -107,131 +151,255 @@ export function HomePage() {
   );
 
   const featuredCourses = useMemo(() => {
-    const pinned = catalog.courses.filter((c) =>
+    const pinned = essikadoCourses.filter((c) =>
       progress.selectedCourseIds.includes(c.id)
     );
     if (pinned.length > 0) return pinned.slice(0, 4);
 
-    const matchingProfile = catalog.courses.filter((c) => {
+    const matchingProfile = essikadoCourses.filter((c) => {
       if (selectedLevel !== "ALL" && c.level !== selectedLevel) return false;
-      if (
-        selectedProgram !== "ALL" &&
-        !c.programs?.includes(selectedProgram)
-      ) {
-        return false;
-      }
+      if (!matchesStrictProgram(c, selectedProgram)) return false;
       return true;
     });
     return (matchingProfile.length > 0
       ? matchingProfile
-      : catalog.courses
+      : essikadoCourses
     ).slice(0, 4);
   }, [
-    catalog.courses,
+    essikadoCourses,
     progress.selectedCourseIds,
     selectedLevel,
     selectedProgram,
   ]);
 
+  const handleCampusChange = (campus: UmatCampus) => {
+    setAcademicProfile({ preferredCampus: campus });
+  };
+
   return (
     <div className="space-y-6">
-      {/* Header & Install Pill */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-extrabold text-[var(--text)]">
-            Study Desk
-          </h1>
-          <p className="mt-0.5 text-sm text-[var(--muted)]">
-            {branding.appSubtitle ||
-              "UMaT past questions, quizzes, handouts & guided study system."}
-          </p>
-        </div>
-
-        {!isInstalled && (
-          <button
-            type="button"
-            onClick={() => void triggerInstallPrompt()}
-            className="pressable inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-xs font-semibold text-[var(--text)] hover:border-[var(--accent)]"
-          >
-            Install as App
-          </button>
-        )}
-      </div>
-
-      {/* Quick UMaT Profile Selector (Zero Login) */}
+      {/* Redesigned Hero Section */}
       <section
-        aria-label="Your UMaT Programme & Level"
-        className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5"
+        aria-label="Study Desk Hero"
+        className="relative overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-7"
       >
-        <div className="flex items-center gap-2 text-xs font-bold text-[var(--text)]">
-          <GraduationCap className="h-4 w-4 shrink-0 text-[var(--accent)]" />
-          <span className="min-w-0">
-            My UMaT Study Path (Instant Personalization — No Login)
-          </span>
-        </div>
+        {/* Subtle directional radial glow */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-16 -top-20 h-72 w-72 rounded-full opacity-75 blur-3xl"
+          style={{
+            background:
+              "radial-gradient(circle, var(--accent-soft) 0%, transparent 70%)",
+          }}
+        />
 
-        <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
-          <SelectField
-            aria-label="Select your UMaT Programme"
-            value={selectedProgram}
-            onChange={(e) =>
-              setAcademicProfile({
-                preferredProgram:
-                  e.target.value === "ALL" ? undefined : e.target.value,
-              })
-            }
-          >
-            <option value="ALL">All UMaT Programmes</option>
-            {UMAT_PROGRAMS.map((p) => (
-              <option key={p.code} value={p.code}>
-                {p.code} — {p.name}
-              </option>
-            ))}
-          </SelectField>
-
-          <SelectField
-            aria-label="Select your Level"
-            value={selectedLevel}
-            onChange={(e) =>
-              setAcademicProfile({
-                preferredLevel:
-                  e.target.value === "ALL" ? undefined : e.target.value,
-              })
-            }
-          >
-            <option value="ALL">All Levels (100 – 400)</option>
-            {UMAT_LEVELS.map((lvl) => (
-              <option key={lvl} value={lvl}>
-                {lvl}
-              </option>
-            ))}
-          </SelectField>
-        </div>
-
-        <div className="mt-3 grid grid-cols-1 gap-2.5 min-[380px]:grid-cols-2">
-          <Link
-            to="/library"
-            className="pressable flex min-h-[44px] items-center justify-between gap-2 rounded-xl bg-[var(--accent-soft)] px-3.5 py-2.5 text-xs font-bold text-[var(--accent-soft-text)] hover:opacity-95"
-          >
-            <span className="inline-flex min-w-0 items-center gap-2">
-              <BookOpen className="h-4 w-4 shrink-0" />
-              <span className="whitespace-nowrap">Past Exams</span>
+        <div className="relative space-y-5">
+          {/* Top Meta Row */}
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <span className="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface-2)] px-3 py-1 text-[11px] font-bold text-[var(--text)]">
+              <span
+                aria-hidden="true"
+                className="h-2 w-2 rounded-full bg-emerald-500 ring-4 ring-emerald-500/15"
+              />
+              UMaT · Essikado Campus
             </span>
-            <ArrowRight className="h-3.5 w-3.5 shrink-0" />
-          </Link>
 
-          <Link
-            to="/quizzes"
-            className="pressable flex min-h-[44px] items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3.5 py-2.5 text-xs font-bold text-[var(--text)] hover:border-[var(--accent)]"
-          >
-            <span className="inline-flex min-w-0 items-center gap-2">
-              <ClipboardCheck className="h-4 w-4 shrink-0 text-[var(--highlight)]" />
-              <span className="whitespace-nowrap">Past Quizzes</span>
-            </span>
-            <ArrowRight className="h-3.5 w-3.5 shrink-0" />
-          </Link>
+            {branding.enabled && branding.leaderName && (
+              <button
+                type="button"
+                onClick={() => setInitiativeOpen(true)}
+                className="pressable inline-flex min-h-[36px] max-w-full items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface-2)]/90 py-1 pl-1 pr-3 text-left transition-colors hover:border-[var(--accent)] md:hidden"
+                aria-label={`${branding.attributionLabel} ${branding.leaderName}`}
+              >
+                <PortraitAvatar
+                  src={branding.portraitUrl}
+                  alt={branding.leaderName}
+                  className="h-6 w-6 rounded-full object-cover object-top ring-1 ring-[var(--border)]"
+                  fallbackIconClass="h-3.5 w-3.5"
+                />
+                <span className="truncate text-[11px] font-medium text-[var(--muted)]">
+                  {branding.attributionLabel}{" "}
+                  <strong className="font-semibold text-[var(--text)]">
+                    {branding.leaderName}
+                  </strong>
+                </span>
+              </button>
+            )}
+          </div>
+
+          {/* Hero Body Grid */}
+          <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between md:gap-7">
+            <div className="min-w-0 flex-1 space-y-4">
+              <div className="space-y-2">
+                <h1 className="text-2xl font-extrabold leading-tight tracking-tight text-[var(--text)] sm:text-3xl">
+                  Your UMaT Essikado Exam &amp; Study Hub
+                </h1>
+                <p className="max-w-xl text-sm leading-relaxed text-[var(--muted)]">
+                  Past exam questions, mid-sem quizzes, Watch Out alerts, and
+                  offline-ready handouts — organized by programme and level with
+                  zero login.
+                </p>
+              </div>
+
+              {/* Campus Selector right inside Hero */}
+              <CampusSelector
+                value={selectedCampus}
+                onChange={handleCampusChange}
+                compact
+              />
+
+              {/* Essikado CTAs & Live Stats */}
+              {selectedCampus === "essikado" && (
+                <div className="space-y-3.5 pt-0.5">
+                  <div className="flex flex-wrap gap-2.5">
+                    <Link
+                      to="/library"
+                      className="pressable inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-4 py-2.5 text-sm font-semibold text-[var(--accent-fg)] shadow-xs hover:opacity-95"
+                    >
+                      <BookOpen className="h-4 w-4 shrink-0" />
+                      Browse Past Papers
+                    </Link>
+
+                    <Link
+                      to="/quizzes"
+                      className="pressable inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-4 py-2.5 text-sm font-semibold text-[var(--text)] hover:border-[var(--accent)]"
+                    >
+                      <ClipboardCheck className="h-4 w-4 shrink-0 text-[var(--highlight)]" />
+                      Past Quizzes
+                    </Link>
+
+                    {!isInstalled && (
+                      <button
+                        type="button"
+                        onClick={() => void triggerInstallPrompt()}
+                        className="pressable inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 text-sm font-semibold text-[var(--text)] hover:border-[var(--accent)]"
+                      >
+                        <Download className="h-4 w-4 shrink-0 text-[var(--accent)]" />
+                        Install App
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Compact Live Stats Strip */}
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-[var(--border)] pt-3 text-xs text-[var(--muted)]">
+                    <span className="tabular-nums">
+                      <strong className="font-bold text-[var(--text)]">
+                        {essikadoCourses.length.toLocaleString()}
+                      </strong>{" "}
+                      Essikado Courses
+                    </span>
+                    <span aria-hidden="true" className="text-[var(--border)]">
+                      •
+                    </span>
+                    <span className="tabular-nums">
+                      <strong className="font-bold text-[var(--text)]">
+                        {essikadoResources.length.toLocaleString()}
+                      </strong>{" "}
+                      Past Papers &amp; Files
+                    </span>
+                    <span aria-hidden="true" className="text-[var(--border)]">
+                      •
+                    </span>
+                    <span className="font-medium text-[var(--accent-soft-text)]">
+                      No Login · Offline Ready
+                    </span>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Subtle Desktop Framed Leader Portrait Badge */}
+            {branding.enabled && branding.leaderName && (
+              <button
+                type="button"
+                onClick={() => setInitiativeOpen(true)}
+                className="pressable hidden w-36 shrink-0 flex-col items-center rounded-2xl border border-[var(--border)] bg-[var(--surface-2)]/80 p-2.5 text-center backdrop-blur-xs transition-colors hover:border-[var(--accent)] md:flex"
+                title={`${branding.attributionLabel} ${branding.leaderName}`}
+              >
+                <div className="aspect-[4/5] w-full overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+                  <PortraitAvatar
+                    src={branding.portraitUrl}
+                    alt={branding.leaderName}
+                    className="h-full w-full object-cover object-top"
+                    fallbackIconClass="h-10 w-10"
+                  />
+                </div>
+                <p className="mt-2 line-clamp-2 text-[11px] font-bold leading-snug text-[var(--text)]">
+                  {branding.leaderName}
+                </p>
+                <p className="mt-0.5 text-[10px] font-medium text-[var(--muted)]">
+                  Initiative Patron
+                </p>
+              </button>
+            )}
+          </div>
         </div>
       </section>
+
+      {selectedCampus === "main" ? (
+        <MainCampusUnavailableCard
+          onSwitchToEssikado={() => handleCampusChange("essikado")}
+          onContribute={() =>
+            openContributeModal({
+              program: "GEN",
+              level: "Level 100",
+              semester: "First Semester",
+              category: "past_exam",
+            })
+          }
+        />
+      ) : (
+        <>
+          {/* Quick Essikado Study Path Selector (Zero Login) */}
+          <section
+            aria-label="Your Essikado Programme & Level"
+            className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5"
+          >
+            <div className="flex items-center gap-2 text-xs font-bold text-[var(--text)]">
+              <GraduationCap className="h-4 w-4 shrink-0 text-[var(--accent)]" />
+              <span className="min-w-0">
+                My Essikado Study Path (Instant Personalization — No Login)
+              </span>
+            </div>
+
+            <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
+              <SelectField
+                aria-label="Select your Essikado Programme"
+                value={selectedProgram}
+                onChange={(e) =>
+                  setAcademicProfile({
+                    preferredProgram:
+                      e.target.value === "ALL" ? undefined : e.target.value,
+                  })
+                }
+              >
+                <option value="ALL">All Essikado Programmes</option>
+                {UMAT_PROGRAMS.map((p) => (
+                  <option key={p.code} value={p.code}>
+                    {p.code} — {p.name}
+                  </option>
+                ))}
+              </SelectField>
+
+              <SelectField
+                aria-label="Select your Level"
+                value={selectedLevel}
+                onChange={(e) =>
+                  setAcademicProfile({
+                    preferredLevel:
+                      e.target.value === "ALL" ? undefined : e.target.value,
+                  })
+                }
+              >
+                <option value="ALL">All Levels (100 – 400)</option>
+                {UMAT_LEVELS.map((lvl) => (
+                  <option key={lvl} value={lvl}>
+                    {lvl}
+                  </option>
+                ))}
+              </SelectField>
+            </div>
+          </section>
 
       {/* Primary Focus Zone */}
       {nextBlock ? (
@@ -438,14 +606,14 @@ export function HomePage() {
             to="/library"
             className="inline-flex min-h-[44px] items-center gap-1 text-xs font-semibold text-[var(--accent)] hover:underline"
           >
-            Browse All ({catalog.courses.length.toLocaleString()})
+            Browse All ({essikadoCourses.length.toLocaleString()})
             <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2">
           {featuredCourses.map((course) => {
-            const count = catalog.resources.filter(
+            const count = essikadoResources.filter(
               (r) => r.courseId === course.id
             ).length;
             return (
@@ -488,6 +656,8 @@ export function HomePage() {
         branding={branding}
         onOpenModal={() => setInitiativeOpen(true)}
       />
+        </>
+      )}
     </div>
   );
 }

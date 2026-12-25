@@ -28,6 +28,7 @@ import {
   InitiativeModal,
   LeaderAvatarButton,
   LeaderInitiativePill,
+  PortraitAvatar,
 } from "../common/LeaderBrandingView";
 import { DialogShell } from "../ui/DialogShell";
 import { ContributeModal } from "../modals/ContributeModal";
@@ -434,8 +435,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
 
         {branding.enabled && branding.leaderName && (
-          <div className="border-t border-[var(--border)] pb-12 pt-3 text-xs text-[var(--muted)]">
-            <p className="font-medium leading-relaxed">
+          <div className="flex items-center gap-2.5 border-t border-[var(--border)] pb-12 pt-3 text-xs text-[var(--muted)]">
+            <PortraitAvatar
+              src={branding.portraitUrl}
+              alt={branding.leaderName}
+              className="h-8 w-8 rounded-full object-cover object-top ring-1 ring-[var(--border)]"
+              fallbackIconClass="h-4 w-4"
+            />
+            <p className="min-w-0 font-medium leading-relaxed">
               {branding.attributionLabel}{" "}
               <span className="font-semibold text-[var(--text)]">
                 {branding.leaderName}

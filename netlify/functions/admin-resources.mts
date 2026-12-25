@@ -17,6 +17,7 @@ const VALID_CATEGORIES = new Set<ResourceCategory>([
   "handout",
   "ppt",
   "project",
+  "watch_out",
   "other",
 ]);
 
@@ -31,6 +32,7 @@ export default async (req: Request) => {
   if (req.method === "POST") {
     const body = (await req.json()) as Partial<ResourceItem> & {
       rawUrl?: string;
+      answerRawUrl?: string;
     };
 
     const courseId = (body.courseId || "").trim();
@@ -87,6 +89,35 @@ export default async (req: Request) => {
       downloadUrl = body.downloadUrl?.trim() || linkInput;
     }
 
+    const answerBlobKey = body.answerBlobKey?.trim() || undefined;
+    const answerFileName = body.answerFileName?.trim() || undefined;
+    const answerMimeType = body.answerMimeType?.trim() || undefined;
+    const answerText = body.answerText?.trim() || undefined;
+    const answerLinkInput = (body.answerRawUrl || "").trim();
+    const parsedAnswerDrive = answerLinkInput
+      ? parseGoogleDriveUrl(answerLinkInput, answerFileName || `${title} Answers`)
+      : null;
+
+    let answerDriveFileId = body.answerDriveFileId?.trim() || undefined;
+    let answerPreviewUrl = body.answerPreviewUrl?.trim() || undefined;
+    let answerDownloadUrl = body.answerDownloadUrl?.trim() || undefined;
+
+    if (answerBlobKey) {
+      answerPreviewUrl = `/api/files/${answerBlobKey}`;
+      answerDownloadUrl = `/api/files/${answerBlobKey}?download=1`;
+    } else if (parsedAnswerDrive && parsedAnswerDrive.type === "file") {
+      answerDriveFileId = parsedAnswerDrive.id;
+      answerPreviewUrl = parsedAnswerDrive.previewUrl;
+      answerDownloadUrl = parsedAnswerDrive.downloadUrl;
+    } else if (parsedAnswerDrive && parsedAnswerDrive.type === "folder") {
+      answerDriveFileId = parsedAnswerDrive.id;
+      answerPreviewUrl = parsedAnswerDrive.previewUrl || parsedAnswerDrive.openUrl;
+      answerDownloadUrl = parsedAnswerDrive.openUrl;
+    } else if (answerLinkInput) {
+      answerPreviewUrl = answerLinkInput;
+      answerDownloadUrl = answerDownloadUrl || answerLinkInput;
+    }
+
     const existingIdx = body.id
       ? catalog.resources.findIndex((r) => r.id === body.id)
       : -1;
@@ -121,6 +152,13 @@ export default async (req: Request) => {
       fileName: body.fileName?.trim() || undefined,
       mimeType: body.mimeType?.trim() || undefined,
       fileSize: typeof body.fileSize === "number" ? body.fileSize : undefined,
+      answerPreviewUrl,
+      answerDownloadUrl,
+      answerFileName,
+      answerMimeType,
+      answerBlobKey,
+      answerDriveFileId,
+      answerText,
       createdAt:
         existingIdx >= 0
           ? catalog.resources[existingIdx].createdAt
@@ -148,6 +186,13 @@ export default async (req: Request) => {
     if (target?.blobKey) {
       try {
         await getFilesStore().delete(target.blobKey);
+      } catch {
+        // Ignore missing blob
+      }
+    }
+    if (target?.answerBlobKey) {
+      try {
+        await getFilesStore().delete(target.answerBlobKey);
       } catch {
         // Ignore missing blob
       }

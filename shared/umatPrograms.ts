@@ -1,4 +1,32 @@
-import type { Course } from "./types.ts";
+import type { Course, UmatCampus } from "./types.ts";
+
+export interface UmatCampusInfo {
+  id: UmatCampus;
+  name: string;
+  shortName: string;
+  location: string;
+  available: boolean;
+  statusMessage?: string;
+}
+
+export const UMAT_CAMPUSES: Record<UmatCampus, UmatCampusInfo> = {
+  essikado: {
+    id: "essikado",
+    name: "Essikado Campus",
+    shortName: "Essikado (SRID)",
+    location: "Sekondi-Takoradi",
+    available: true,
+  },
+  main: {
+    id: "main",
+    name: "Main Campus",
+    shortName: "Main Campus (Tarkwa)",
+    location: "Tarkwa",
+    available: false,
+    statusMessage:
+      "Main Campus (Tarkwa) is not yet available. All current courses and past papers are for the Essikado Campus.",
+  },
+};
 
 export interface UmatProgramInfo {
   id: string;
@@ -8,26 +36,25 @@ export interface UmatProgramInfo {
 }
 
 export const UMAT_ROOT_DRIVE_URL =
-  "https://drive.google.com/drive/folders/1GS6nd9jEupzPjC0ULTnuEn5VFCiA_0aA";
+  "https://drive.google.com/drive/folders/1h4iOLT6ZpQvURAoPkYakCjxD2zbp9BVj";
+
+export const ESSIKADO_PROGRAM_CODES = new Set([
+  "CE",
+  "EL",
+  "MC",
+  "GL",
+  "GM",
+  "ES",
+  "MA",
+  "GEN",
+]);
 
 export const UMAT_PROGRAMS: UmatProgramInfo[] = [
   {
-    id: "MN",
-    code: "MN",
-    name: "Mining Engineering",
-    faculty: "Faculty of Mineral Resources Technology",
-  },
-  {
-    id: "MR",
-    code: "MR",
-    name: "Minerals Engineering",
-    faculty: "Faculty of Mineral Resources Technology",
-  },
-  {
-    id: "MC",
-    code: "MC",
-    name: "Mechanical Engineering",
-    faculty: "Faculty of Engineering",
+    id: "CE",
+    code: "CE",
+    name: "Computer Science & Engineering",
+    faculty: "Faculty of Computing & Mathematical Sciences",
   },
   {
     id: "EL",
@@ -36,40 +63,10 @@ export const UMAT_PROGRAMS: UmatProgramInfo[] = [
     faculty: "Faculty of Engineering",
   },
   {
-    id: "RN",
-    code: "RN",
-    name: "Renewable Energy Engineering",
+    id: "MC",
+    code: "MC",
+    name: "Mechanical Engineering",
     faculty: "Faculty of Engineering",
-  },
-  {
-    id: "CE",
-    code: "CE",
-    name: "Computer Science & Engineering",
-    faculty: "Faculty of Computing & Mathematical Sciences",
-  },
-  {
-    id: "CY",
-    code: "CY",
-    name: "Cyber Security",
-    faculty: "Faculty of Computing & Mathematical Sciences",
-  },
-  {
-    id: "IS",
-    code: "IS",
-    name: "Information Systems & Technology",
-    faculty: "Faculty of Computing & Mathematical Sciences",
-  },
-  {
-    id: "SD",
-    code: "SD",
-    name: "Statistical Data Science",
-    faculty: "Faculty of Computing & Mathematical Sciences",
-  },
-  {
-    id: "MA",
-    code: "MA",
-    name: "Mathematics",
-    faculty: "Faculty of Computing & Mathematical Sciences",
   },
   {
     id: "GL",
@@ -90,58 +87,10 @@ export const UMAT_PROGRAMS: UmatProgramInfo[] = [
     faculty: "Faculty of Geosciences & Environmental Studies",
   },
   {
-    id: "LA",
-    code: "LA",
-    name: "Land Administration & Information Systems",
-    faculty: "Faculty of Geosciences & Environmental Studies",
-  },
-  {
-    id: "PE",
-    code: "PE",
-    name: "Petroleum Engineering",
-    faculty: "School of Petroleum Studies",
-  },
-  {
-    id: "NG",
-    code: "NG",
-    name: "Natural Gas Engineering",
-    faculty: "School of Petroleum Studies",
-  },
-  {
-    id: "PG",
-    code: "PG",
-    name: "Petroleum Geosciences & Engineering",
-    faculty: "School of Petroleum Studies",
-  },
-  {
-    id: "RP",
-    code: "RP",
-    name: "Petroleum Refining & Petrochemical Engineering",
-    faculty: "School of Petroleum Studies",
-  },
-  {
-    id: "CH",
-    code: "CH",
-    name: "Chemical Engineering",
-    faculty: "School of Petroleum Studies",
-  },
-  {
-    id: "LT",
-    code: "LT",
-    name: "Logistics & Transport Management",
-    faculty: "Faculty of Integrated Management Science",
-  },
-  {
-    id: "EC",
-    code: "EC",
-    name: "Economics & Industrial Organization",
-    faculty: "Faculty of Integrated Management Science",
-  },
-  {
-    id: "SRID",
-    code: "SRID",
-    name: "Railway & Infrastructure Development",
-    faculty: "School of Railway & Infrastructure Development",
+    id: "MA",
+    code: "MA",
+    name: "Mathematics",
+    faculty: "Faculty of Computing & Mathematical Sciences",
   },
   {
     id: "GEN",
@@ -155,281 +104,177 @@ export const PROGRAM_BY_CODE: Record<string, UmatProgramInfo> = Object.fromEntri
   UMAT_PROGRAMS.map((p) => [p.code, p])
 );
 
-// Baseline courses ensure every UMaT programme & Level 100-400 slot is navigable,
-// even where past questions or quizzes are still pending ("Will be available soon").
+// Baseline Essikado Campus (SRID) courses ensure every Essikado programme &
+// Level 100-400 slot is navigable, each strictly scoped to its own programme.
 export const UMAT_BASELINE_COURSES: Array<
-  Omit<Course, "createdAt"> & { programs: string[] }
+  Omit<Course, "createdAt"> & { programs: string[]; campus: UmatCampus }
 > = [
-  // Shared University Core & Engineering Fundamentals
   {
     id: "umat-151-applied-electricity",
-    code: "UMaT 151",
+    code: "EL 151",
     title: "Applied Electricity",
     department: "Electrical & Electronic Engineering",
-    programs: ["EL", "MC", "CE", "MN", "MR", "PE", "GL", "GM", "ES", "RN"],
+    campus: "essikado",
+    programs: ["EL"],
     level: "Level 100",
     semester: "First Semester",
-    description: "DC/AC circuits, Ohm's and Kirchhoff's laws, network theorems, and single-phase power.",
+    description:
+      "DC/AC circuits, Ohm's and Kirchhoff's laws, network theorems, and single-phase power.",
   },
   {
     id: "umat-153-linear-algebra",
     code: "MA 153",
     title: "Linear Algebra & Trigonometry",
     department: "Mathematics",
-    programs: ["MA", "CE", "MC", "EL", "MN", "MR", "PE", "GL", "GM", "ES", "RN", "CY", "IS", "SD"],
+    campus: "essikado",
+    programs: ["MA"],
     level: "Level 100",
     semester: "First Semester",
-    description: "Matrices, determinants, systems of linear equations, eigenvalues, and trigonometry.",
+    description:
+      "Matrices, determinants, systems of linear equations, eigenvalues, and trigonometry.",
   },
   {
     id: "umat-155-technical-drawing",
     code: "MC 155",
     title: "Technical Drawing",
     department: "Mechanical Engineering",
-    programs: ["MC", "MN", "MR", "PE", "EL", "GL", "GM", "ES"],
+    campus: "essikado",
+    programs: ["MC"],
     level: "Level 100",
     semester: "First Semester",
-    description: "Orthographic projection, isometric views, sectioning, and engineering conventions.",
+    description:
+      "Orthographic projection, isometric views, sectioning, and engineering conventions.",
   },
   {
     id: "umat-156-engineering-drawing",
     code: "MC 156",
     title: "Engineering Drawing & AutoCAD",
     department: "Mechanical Engineering",
-    programs: ["MC", "MN", "MR", "PE", "EL", "CE", "GL", "GM", "ES", "RN"],
+    campus: "essikado",
+    programs: ["MC"],
     level: "Level 100",
     semester: "Second Semester",
-    description: "Descriptive geometry, tolerances, assembly drawings, and CAD fundamentals.",
+    description:
+      "Descriptive geometry, tolerances, assembly drawings, and CAD fundamentals.",
   },
   {
     id: "umat-158-academic-writing",
     code: "GN 158",
     title: "Academic Writing & Communication",
     department: "General & University Core",
-    programs: ["GEN", "MN", "MR", "MC", "EL", "CE", "GL", "GM", "ES", "PE", "MA", "LT", "EC", "SRID"],
+    campus: "essikado",
+    programs: ["GEN"],
     level: "Level 100",
     semester: "Second Semester",
-    description: "Technical communication, report writing, referencing, and academic literacy.",
+    description:
+      "Technical communication, report writing, referencing, and academic literacy.",
   },
   {
     id: "umat-167-basic-mechanics",
     code: "MC 167",
     title: "Basic Mechanics",
     department: "Mechanical Engineering",
-    programs: ["MC", "MN", "MR", "EL", "CE", "PE", "GL", "GM", "ES", "RN"],
+    campus: "essikado",
+    programs: ["MC"],
     level: "Level 100",
     semester: "First Semester",
-    description: "Statics, force systems, equilibrium, centroids, friction, and particle kinematics.",
+    description:
+      "Statics, force systems, equilibrium, centroids, friction, and particle kinematics.",
   },
   {
     id: "umat-173-vectors-geometry",
     code: "MA 173",
     title: "Vectors & Geometry",
     department: "Mathematics",
-    programs: ["MA", "CE", "EL", "MC", "MN", "PE", "GL", "GM", "SD"],
+    campus: "essikado",
+    programs: ["MA"],
     level: "Level 100",
     semester: "First Semester",
-    description: "Vector algebra, dot/cross products, lines, planes, and conic sections.",
+    description:
+      "Vector algebra, dot/cross products, lines, planes, and conic sections.",
   },
   {
     id: "umat-255-math-methods",
     code: "MA 255",
     title: "Mathematical Methods",
     department: "Mathematics",
-    programs: ["MA", "GL", "GM", "ES", "MN", "MR", "PE", "MC", "EL", "CE"],
+    campus: "essikado",
+    programs: ["MA"],
     level: "Level 200",
     semester: "First Semester",
-    description: "Multivariable calculus, partial differentiation, and multiple integrals.",
+    description:
+      "Multivariable calculus, partial differentiation, and multiple integrals.",
   },
   {
     id: "umat-265-diff-eq",
     code: "MA 265",
     title: "Differential Equations",
     department: "Mathematics",
-    programs: ["MA", "MC", "EL", "CE", "PE", "MN", "MR", "CH", "SRID"],
+    campus: "essikado",
+    programs: ["MA"],
     level: "Level 200",
     semester: "First Semester",
-    description: "Ordinary and partial differential equations, Laplace transforms, and boundary problems.",
+    description:
+      "Ordinary and partial differential equations, Laplace transforms, and boundary problems.",
   },
   {
     id: "umat-361-prob-stats",
     code: "MA 361",
     title: "Probability & Statistics",
     department: "Mathematics",
-    programs: ["MA", "CE", "EL", "MC", "MN", "MR", "PE", "GL", "GM", "ES", "SD", "CY", "IS"],
+    campus: "essikado",
+    programs: ["MA"],
     level: "Level 300",
     semester: "First Semester",
-    description: "Probability distributions, estimation, hypothesis testing, and regression.",
+    description:
+      "Probability distributions, estimation, hypothesis testing, and regression.",
   },
   {
     id: "umat-363-numerical-analysis",
     code: "CE 363",
     title: "Numerical Analysis",
     department: "Computer Science & Engineering",
-    programs: ["CE", "MC", "EL", "MA", "PE", "MN"],
+    campus: "essikado",
+    programs: ["CE"],
     level: "Level 300",
     semester: "First Semester",
-    description: "Root finding, interpolation, numerical differentiation/integration, and linear solvers.",
+    description:
+      "Root finding, interpolation, numerical differentiation/integration, and linear solvers.",
   },
   {
     id: "umat-367-ai-engineering",
     code: "CE 367",
     title: "Artificial Intelligence in Engineering",
     department: "Computer Science & Engineering",
-    programs: ["CE", "EL", "MC", "MA", "CY", "SD"],
+    campus: "essikado",
+    programs: ["CE"],
     level: "Level 300",
     semester: "First Semester",
-    description: "Search algorithms, knowledge representation, machine learning, and engineering AI.",
+    description:
+      "Search algorithms, knowledge representation, machine learning, and engineering AI.",
   },
   {
     id: "umat-451-entrepreneurship",
     code: "GN 451",
     title: "Entrepreneurship & Enterprise Development",
     department: "General & University Core",
-    programs: ["GEN", "MN", "MR", "MC", "EL", "CE", "PE", "GL", "GM", "ES", "LT", "EC", "SRID"],
+    campus: "essikado",
+    programs: ["GEN"],
     level: "Level 400",
     semester: "First Semester",
-    description: "Business planning, startup finance, innovation, and industrial management.",
+    description:
+      "Business planning, startup finance, innovation, and industrial management.",
   },
   {
     id: "umat-458-management",
     code: "GN 458",
     title: "Principles of Management",
     department: "General & University Core",
-    programs: ["GEN", "MN", "MR", "MC", "EL", "CE", "PE", "LT", "EC", "SRID"],
+    campus: "essikado",
+    programs: ["GEN"],
     level: "Level 400",
     semester: "Second Semester",
-    description: "Organizational behavior, leadership, operations management, and strategy.",
-  },
-  // Specialised programme anchors across Levels 100-400 so every programme has clear structure
-  {
-    id: "umat-cy-251",
-    code: "CY 251",
-    title: "Foundations of Cyber Security",
-    department: "Cyber Security",
-    programs: ["CY", "CE", "IS"],
-    level: "Level 200",
-    semester: "First Semester",
-    description: "Threat modeling, CIA triad, operating system hardening, and network security basics.",
-  },
-  {
-    id: "umat-cy-352",
-    code: "CY 352",
-    title: "Network Security & Cryptography",
-    department: "Cyber Security",
-    programs: ["CY", "CE"],
-    level: "Level 300",
-    semester: "Second Semester",
-    description: "Symmetric/asymmetric cryptography, PKI, TLS, firewalls, and intrusion detection.",
-  },
-  {
-    id: "umat-cy-451",
-    code: "CY 451",
-    title: "Digital Forensics & Incident Response",
-    department: "Cyber Security",
-    programs: ["CY"],
-    level: "Level 400",
-    semester: "First Semester",
-    description: "Evidence acquisition, malware triage, log forensics, and incident handling.",
-  },
-  {
-    id: "umat-is-251",
-    code: "IS 251",
-    title: "Information Systems Architecture",
-    department: "Information Systems & Technology",
-    programs: ["IS", "CE"],
-    level: "Level 200",
-    semester: "First Semester",
-    description: "Enterprise systems, database modeling, and IT infrastructure integration.",
-  },
-  {
-    id: "umat-sd-152",
-    code: "SD 152",
-    title: "Foundations of Data Science",
-    department: "Statistical Data Science",
-    programs: ["SD", "CE", "MA"],
-    level: "Level 100",
-    semester: "Second Semester",
-    description: "Data wrangling, exploratory analysis, statistical thinking, and reproducible notebooks.",
-  },
-  {
-    id: "umat-rn-251",
-    code: "RN 251",
-    title: "Solar & Wind Energy Systems",
-    department: "Renewable Energy Engineering",
-    programs: ["RN", "EL", "MC"],
-    level: "Level 200",
-    semester: "First Semester",
-    description: "Photovoltaic fundamentals, wind turbine aerodynamics, and hybrid microgrids.",
-  },
-  {
-    id: "umat-ch-251",
-    code: "CH 251",
-    title: "Chemical Process Principles",
-    department: "Chemical Engineering",
-    programs: ["CH", "RP", "MR"],
-    level: "Level 200",
-    semester: "First Semester",
-    description: "Material and energy balances, stoichiometry, and phase equilibria.",
-  },
-  {
-    id: "umat-ng-351",
-    code: "NG 351",
-    title: "Natural Gas Processing & Transmission",
-    department: "Natural Gas Engineering",
-    programs: ["NG", "PE", "CH"],
-    level: "Level 300",
-    semester: "First Semester",
-    description: "Gas sweetening, dehydration, compression, and pipeline hydraulics.",
-  },
-  {
-    id: "umat-pg-351",
-    code: "PG 351",
-    title: "Petroleum Geophysics & Stratigraphy",
-    department: "Petroleum Geosciences & Engineering",
-    programs: ["PG", "PE", "GL"],
-    level: "Level 300",
-    semester: "First Semester",
-    description: "Seismic interpretation, basin analysis, and reservoir characterization.",
-  },
-  {
-    id: "umat-rp-351",
-    code: "RP 351",
-    title: "Refinery Unit Operations",
-    department: "Petroleum Refining & Petrochemical Engineering",
-    programs: ["RP", "CH", "PE"],
-    level: "Level 300",
-    semester: "First Semester",
-    description: "Crude distillation, catalytic cracking, reforming, and hydrotreating.",
-  },
-  {
-    id: "umat-la-251",
-    code: "LA 251",
-    title: "Land Law & Cadastral Systems",
-    department: "Land Administration & Information Systems",
-    programs: ["LA", "GM"],
-    level: "Level 200",
-    semester: "First Semester",
-    description: "Land tenure, registration frameworks, and parcel information management.",
-  },
-  {
-    id: "umat-lt-251",
-    code: "LT 251",
-    title: "Supply Chain & Logistics Systems",
-    department: "Logistics & Transport Management",
-    programs: ["LT", "EC"],
-    level: "Level 200",
-    semester: "First Semester",
-    description: "Procurement, warehousing, freight routing, and inventory optimization.",
-  },
-  {
-    id: "umat-ec-251",
-    code: "EC 251",
-    title: "Industrial Economics & Optimization",
-    department: "Economics & Industrial Organization",
-    programs: ["EC", "LT"],
-    level: "Level 200",
-    semester: "First Semester",
-    description: "Market structure, pricing strategy, production theory, and industrial policy.",
+    description:
+      "Organizational behavior, leadership, operations management, and strategy.",
   },
 ];

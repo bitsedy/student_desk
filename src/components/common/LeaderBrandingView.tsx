@@ -4,7 +4,7 @@ import type { LeaderBranding } from "../../../shared/types";
 import { DialogShell } from "../ui/DialogShell";
 import { cn } from "../../lib/format";
 
-function PortraitAvatar({
+export function PortraitAvatar({
   src,
   alt,
   className,
@@ -258,6 +258,45 @@ export function LeaderAttributionCard({
         </p>
       )}
     </section>
+  );
+}
+
+export function LeaderMiniStrip({
+  branding,
+  onOpenModal,
+}: {
+  branding: LeaderBranding;
+  onOpenModal: () => void;
+}) {
+  if (!branding.enabled || !branding.leaderName) return null;
+
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5">
+      <div className="flex min-w-0 flex-1 items-center gap-2.5">
+        <PortraitAvatar
+          src={branding.portraitUrl}
+          alt={branding.leaderName}
+          className="h-8 w-8 rounded-full object-cover object-top ring-1 ring-[var(--border)]"
+          fallbackIconClass="h-4 w-4"
+        />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-xs font-semibold text-[var(--text)]">
+            {branding.attributionLabel} {branding.leaderName}
+          </p>
+          <p className="truncate text-[11px] text-[var(--muted)]">
+            Essikado Academic Support
+          </p>
+        </div>
+      </div>
+
+      <button
+        type="button"
+        onClick={onOpenModal}
+        className="pressable inline-flex min-h-[36px] shrink-0 items-center rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 text-xs font-semibold text-[var(--text)] hover:border-[var(--accent)]"
+      >
+        About
+      </button>
+    </div>
   );
 }
 

@@ -54,6 +54,7 @@ const VALID_CATEGORIES = new Set<ResourceCategory>([
   "handout",
   "ppt",
   "project",
+  "watch_out",
   "other",
 ]);
 

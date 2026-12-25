@@ -1,7 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import * as pdfjsLib from "pdfjs-dist";
 import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
-import { AlertCircle, UploadCloud, ZoomIn, ZoomOut } from "lucide-react";
+import {
+  AlertCircle,
+  Download,
+  UploadCloud,
+  ZoomIn,
+  ZoomOut,
+} from "lucide-react";
 import type { Course, ResourceItem } from "../../../shared/types";
 import { useApp } from "../../context/AppContext";
 import { pluralize } from "../../lib/format";
@@ -214,24 +220,37 @@ export function InAppDocumentViewer({
           Everything stays inside AskOliver—never redirected out. If
           you have an unlocked copy, submit it below for admin review.
         </p>
-        <button
-          type="button"
-          onClick={() =>
-            openContributeModal({
-              program: course?.programs?.[0] || "GEN",
-              level: course?.level || "Level 100",
-              semester: course?.semester || "First Semester",
-              courseId: course?.id,
-              courseCode: course?.code,
-              courseTitle: course?.title,
-              category: resource.category,
-            })
-          }
-          className="pressable mt-4 inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--accent-fg)]"
-        >
-          <UploadCloud className="h-4 w-4" />
-          Contribute Unlocked Copy
-        </button>
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+          <button
+            type="button"
+            onClick={() =>
+              openContributeModal({
+                program: course?.programs?.[0] || "GEN",
+                level: course?.level || "Level 100",
+                semester: course?.semester || "First Semester",
+                courseId: course?.id,
+                courseCode: course?.code,
+                courseTitle: course?.title,
+                category: resource.category,
+              })
+            }
+            className="pressable inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--accent-fg)]"
+          >
+            <UploadCloud className="h-4 w-4" />
+            Contribute Unlocked Copy
+          </button>
+
+          {resource.downloadUrl && (
+            <a
+              href={resource.downloadUrl}
+              download={resource.fileName || `${resource.title}.pdf`}
+              className="pressable inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 text-xs font-semibold text-[var(--text)] hover:border-[var(--accent)]"
+            >
+              <Download className="h-4 w-4" />
+              Download File
+            </a>
+          )}
+        </div>
       </div>
     );
   }

@@ -157,7 +157,7 @@ export function ContributeModal() {
         if (!next) closeContributeModal();
       }}
       title="Contribute a Past Question or Quiz"
-      description="Help fellow UMaT students by sharing missing quizzes, tests, exams, or handouts."
+      description="Help fellow UMaT Essikado Campus students by sharing missing quizzes, tests, exams, watch out questions, or handouts."
       maxWidthClassName="max-w-lg"
     >
       <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-3 text-xs text-[var(--muted)]">
@@ -266,6 +266,7 @@ export function ContributeModal() {
             >
               <option value="past_quiz">Past Quiz / Test</option>
               <option value="past_exam">Past Exam Paper</option>
+              <option value="watch_out">Watch Out / Possible Exam Questions</option>
               <option value="handout">Course Handout / Notes</option>
               <option value="ppt">PowerPoint / Slides</option>
               <option value="project">Project Presentation</option>

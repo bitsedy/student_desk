@@ -1,22 +1,21 @@
 import { useEffect, useState } from "react";
 import {
-  BookmarkPlus,
   Check,
-  Clock,
+  CheckCircle2,
   Download,
   FileText,
-  Pause,
-  Play,
-  RotateCcw,
   Share2,
-  Timer,
+  UploadCloud,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
 import type { Course, ResourceItem } from "../../../shared/types";
 import { useApp } from "../../context/AppContext";
 import { cn } from "../../lib/format";
-import { addDaysISO, localDateISO } from "../../lib/storage";
+import {
+  sanitizeDownloadFileName,
+  sanitizeResourceTitleForCourse,
+} from "../../lib/courseSanitize";
 import { DialogShell } from "../ui/DialogShell";
 import { InAppDocumentViewer } from "./InAppDocumentViewer";
 
@@ -31,46 +30,17 @@ export function ResourceViewerModal({
   course,
   onClose,
 }: ResourceViewerModalProps) {
-  const { addReviewItem, logStudySession } = useApp();
+  const { openContributeModal } = useApp();
 
-  const [examMinutes, setExamMinutes] = useState(45);
-  const [secondsLeft, setSecondsLeft] = useState(45 * 60);
-  const [running, setRunning] = useState(false);
-  const [mobilePane, setMobilePane] = useState<"document" | "companion">(
+  const [activeSection, setActiveSection] = useState<"document" | "answers">(
     "document"
   );
-
-  const [trickyNote, setTrickyNote] = useState("");
-  const [addedToQueue, setAddedToQueue] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
 
   useEffect(() => {
-    setExamMinutes(45);
-    setSecondsLeft(45 * 60);
-    setRunning(false);
-    setMobilePane("document");
-    setTrickyNote("");
-    setAddedToQueue(false);
+    setActiveSection("document");
     setCopiedLink(false);
   }, [resource?.id]);
-
-  useEffect(() => {
-    if (!running) return;
-    const id = window.setInterval(() => {
-      setSecondsLeft((prev) => {
-        if (prev <= 1) {
-          setRunning(false);
-          logStudySession(examMinutes, course?.id, "Past Paper Practice");
-          toast.success(
-            `Logged ${examMinutes} min past-paper practice! Streak updated.`
-          );
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, [running, examMinutes, course?.id, logStudySession]);
 
   if (!resource) {
     return (
@@ -88,39 +58,32 @@ export function ResourceViewerModal({
     );
   }
 
-  const isPastQuestion =
-    resource.category === "past_exam" ||
-    resource.category === "past_test" ||
-    resource.category === "past_quiz";
+  const cleanTitle = sanitizeResourceTitleForCourse(resource.title, course);
+  const hasAnswers = Boolean(resource.answerPreviewUrl || resource.answerText);
 
-  const downloadUrl = resource.downloadUrl || resource.previewUrl || "";
+  const questionDownloadUrl = resource.downloadUrl || resource.previewUrl || "";
+  const answerDownloadUrl =
+    resource.answerDownloadUrl || resource.answerPreviewUrl || "";
 
-  const mm = String(Math.floor(secondsLeft / 60)).padStart(2, "0");
-  const ss = String(secondsLeft % 60).padStart(2, "0");
-
-  const handleSaveTricky = () => {
-    if (!trickyNote.trim()) return;
-    addReviewItem({
-      resourceId: resource.id,
-      courseId: resource.courseId,
-      courseCode: course?.code || "Course",
-      title: resource.title,
-      note: trickyNote.trim(),
-      difficulty: "hard",
-      nextReviewISO: addDaysISO(localDateISO(), 1),
-    });
-    setTrickyNote("");
-    setAddedToQueue(true);
-    toast.success("Added to tomorrow's spaced-repetition review queue.");
-    setTimeout(() => setAddedToQueue(false), 2500);
-  };
+  const isAnswerDownload =
+    activeSection === "answers" && Boolean(answerDownloadUrl);
+  const headerDownloadUrl = isAnswerDownload
+    ? answerDownloadUrl
+    : questionDownloadUrl;
+  const headerDownloadFileName = isAnswerDownload
+    ? sanitizeDownloadFileName(
+        `${cleanTitle} - Answers`,
+        course,
+        resource.answerFileName
+      )
+    : sanitizeDownloadFileName(resource.title, course, resource.fileName);
 
   const handleShare = async () => {
     const shareUrl = `${window.location.origin}/library/${resource.courseId}?item=${resource.id}`;
     if (navigator.share) {
       try {
         await navigator.share({
-          title: `${course?.code || ""} — ${resource.title}`,
+          title: `${course?.code || ""} — ${cleanTitle}`,
           url: shareUrl,
         });
         return;
@@ -144,7 +107,7 @@ export function ResourceViewerModal({
       onOpenChange={(next) => {
         if (!next) onClose();
       }}
-      title={resource.title}
+      title={cleanTitle}
       variant="fullscreen"
       hideHeader
     >
@@ -155,7 +118,7 @@ export function ResourceViewerModal({
             {course?.code || "Course"} · {resource.yearOrTerm || "Material"}
           </p>
           <h2 className="truncate text-sm font-bold text-[var(--text)] sm:text-base">
-            {resource.title}
+            {cleanTitle}
           </h2>
         </div>
 
@@ -176,12 +139,14 @@ export function ResourceViewerModal({
             </span>
           </button>
 
-          {downloadUrl && (
+          {headerDownloadUrl && (
             <a
-              href={downloadUrl}
-              download={resource.fileName || `${resource.title}.pdf`}
+              href={headerDownloadUrl}
+              download={headerDownloadFileName}
               className="pressable inline-flex h-11 min-w-[44px] items-center justify-center gap-1.5 rounded-xl bg-[var(--accent)] px-3 text-xs font-semibold text-[var(--accent-fg)] sm:px-3.5"
-              aria-label={`Download ${resource.title}`}
+              aria-label={`Download ${
+                isAnswerDownload ? `${cleanTitle} Answers` : cleanTitle
+              }`}
             >
               <Download className="h-4 w-4" />
               <span className="hidden sm:inline">Download</span>
@@ -199,175 +164,110 @@ export function ResourceViewerModal({
         </div>
       </header>
 
-      {/* Mobile View Switcher so Document Viewport fills phone screen cleanly */}
-      <div className="grid grid-cols-2 gap-1 border-b border-[var(--border)] bg-[var(--surface)] p-1.5 lg:hidden">
+      {/* 2-Section Switcher visible on BOTH mobile and desktop */}
+      <div className="grid grid-cols-2 gap-1.5 border-b border-[var(--border)] bg-[var(--surface)] p-2">
         <button
           type="button"
-          onClick={() => setMobilePane("document")}
+          onClick={() => setActiveSection("document")}
           className={cn(
-            "pressable inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-semibold",
-            mobilePane === "document"
+            "pressable inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-semibold sm:text-sm",
+            activeSection === "document"
               ? "bg-[var(--accent-soft)] text-[var(--accent-soft-text)]"
-              : "text-[var(--muted)]"
+              : "text-[var(--muted)] hover:bg-[var(--surface-2)] hover:text-[var(--text)]"
           )}
         >
-          <FileText className="h-3.5 w-3.5 shrink-0" />
-          <span>Document</span>
+          <FileText className="h-4 w-4 shrink-0" />
+          <span className="truncate">Document (Questions)</span>
         </button>
 
         <button
           type="button"
-          onClick={() => setMobilePane("companion")}
+          onClick={() => setActiveSection("answers")}
           className={cn(
-            "pressable inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-semibold",
-            mobilePane === "companion"
+            "pressable inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-semibold sm:text-sm",
+            activeSection === "answers"
               ? "bg-[var(--accent-soft)] text-[var(--accent-soft-text)]"
-              : "text-[var(--muted)]"
+              : "text-[var(--muted)] hover:bg-[var(--surface-2)] hover:text-[var(--text)]"
           )}
         >
-          <Timer className="h-3.5 w-3.5 shrink-0" />
-          <span>Timer & Notes</span>
-          <span
-            className={cn(
-              "tabular-nums rounded-md px-1.5 py-0.5 text-[10px] font-bold",
-              running
-                ? "bg-[var(--accent)] text-[var(--accent-fg)]"
-                : "bg-[var(--surface-2)] text-[var(--muted)]"
-            )}
-          >
-            {mm}:{ss}
-          </span>
+          <CheckCircle2 className="h-4 w-4 shrink-0" />
+          <span>Answers</span>
+          {hasAnswers && (
+            <span className="rounded-full bg-[var(--accent)] px-2 py-0.5 text-[10px] font-bold text-[var(--accent-fg)]">
+              Available
+            </span>
+          )}
         </button>
       </div>
 
-      {/* Main Content */}
-      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        {/* In-App Native Document Viewport */}
-        <div
-          className={cn(
-            "min-h-0 min-w-0 flex-1 overflow-hidden bg-[var(--surface-2)]",
-            mobilePane === "companion" ? "hidden lg:block" : "flex flex-col"
-          )}
-        >
+      {/* Main Content — Full Viewport */}
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-[var(--surface-2)]">
+        {activeSection === "document" ? (
           <InAppDocumentViewer resource={resource} course={course} />
-        </div>
-
-        {/* Study & Exam Practice Companion Panel */}
-        <aside
-          className={cn(
-            "w-full shrink-0 overflow-y-auto border-t border-[var(--border)] bg-[var(--surface)] p-4 pb-20 lg:block lg:w-80 lg:border-l lg:border-t-0 lg:pb-6",
-            mobilePane === "document" ? "hidden" : "flex-1"
-          )}
-        >
-          <div className="space-y-5">
-            {/* Timed Practice Mode */}
-            <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-4">
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text)]">
-                  <Clock className="h-4 w-4 text-[var(--accent)]" />
-                  {isPastQuestion ? "Past-Paper Exam Timer" : "Reading Timer"}
-                </span>
-                <span className="tabular-nums text-lg font-bold text-[var(--text)]">
-                  {mm}:{ss}
-                </span>
-              </div>
-
-              <div className="mt-3 grid grid-cols-4 gap-1.5">
-                {[15, 30, 45, 60].map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    onClick={() => {
-                      setRunning(false);
-                      setExamMinutes(m);
-                      setSecondsLeft(m * 60);
-                    }}
-                    className={cn(
-                      "pressable min-h-[40px] rounded-xl text-xs font-semibold",
-                      examMinutes === m
-                        ? "bg-[var(--accent)] text-[var(--accent-fg)]"
-                        : "border border-[var(--border)] bg-[var(--surface)] text-[var(--muted)]"
-                    )}
-                  >
-                    {m}m
-                  </button>
-                ))}
-              </div>
-
-              <div className="mt-3 flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => setRunning((r) => !r)}
-                  className="pressable inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-[var(--accent)] px-3 text-xs font-semibold text-[var(--accent-fg)]"
-                >
-                  {running ? (
-                    <>
-                      <Pause className="h-4 w-4" /> Pause
-                    </>
-                  ) : (
-                    <>
-                      <Play className="h-4 w-4" /> Start Practice
-                    </>
-                  )}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setRunning(false);
-                    setSecondsLeft(examMinutes * 60);
-                  }}
-                  className="pressable inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:border-[var(--accent)]"
-                  aria-label="Reset timer"
-                >
-                  <RotateCcw className="h-4 w-4" />
-                </button>
-              </div>
+        ) : resource.answerPreviewUrl ? (
+          <InAppDocumentViewer
+            resource={{
+              ...resource,
+              id: `${resource.id}-answer`,
+              title: `${cleanTitle} — Answers`,
+              previewUrl: resource.answerPreviewUrl,
+              downloadUrl:
+                resource.answerDownloadUrl || resource.answerPreviewUrl,
+              fileName:
+                resource.answerFileName || `${cleanTitle} - Answers.pdf`,
+              mimeType: resource.answerMimeType || "application/pdf",
+            }}
+            course={course}
+          />
+        ) : resource.answerText ? (
+          <div className="h-full overflow-y-auto p-4 sm:p-6">
+            <div className="mx-auto max-w-3xl whitespace-pre-wrap rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 text-sm leading-relaxed text-[var(--text)] [overflow-wrap:anywhere] sm:p-6">
+              {resource.answerText}
             </div>
-
-            {/* Spaced Repetition Quick Capture */}
-            <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-4">
-              <p className="text-xs font-semibold text-[var(--text)]">
-                Mark a Tricky Question / Concept
-              </p>
-              <p className="mt-1 text-xs text-[var(--muted)]">
-                Anything you struggle with goes straight into your Learn Review
-                Queue for tomorrow.
-              </p>
-              <textarea
-                rows={3}
-                value={trickyNote}
-                onChange={(e) => setTrickyNote(e.target.value)}
-                placeholder="e.g., Q3b: Derive time complexity of merge sort..."
-                className="mt-2.5 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 text-xs text-[var(--text)] placeholder:text-[var(--muted)] focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
-              />
+          </div>
+        ) : (
+          <div className="flex h-full min-h-[320px] flex-col items-center justify-center p-6 text-center">
+            <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--surface)] text-[var(--muted)] border border-[var(--border)]">
+              <CheckCircle2 className="h-6 w-6" />
+            </span>
+            <p className="mt-3 max-w-md text-sm font-bold text-[var(--text)] sm:text-base">
+              Answers for this paper have not been uploaded yet.
+            </p>
+            <p className="mt-1 max-w-md text-xs text-[var(--muted)]">
+              If you have worked solutions or a marking scheme for{" "}
+              {course?.code || "this course"}, contribute them for admin review.
+            </p>
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
               <button
                 type="button"
-                onClick={handleSaveTricky}
-                disabled={!trickyNote.trim()}
-                className="pressable mt-2.5 inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--text)] hover:border-[var(--accent)] disabled:cursor-not-allowed disabled:bg-[var(--disabled-bg)] disabled:text-[var(--disabled-text)]"
+                onClick={() =>
+                  openContributeModal({
+                    program: course?.programs?.[0] || "GEN",
+                    level: course?.level || "Level 100",
+                    semester: course?.semester || "First Semester",
+                    courseId: course?.id,
+                    courseCode: course?.code,
+                    courseTitle: course?.title,
+                    category: resource.category,
+                    yearOrTerm: resource.yearOrTerm,
+                  })
+                }
+                className="pressable inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--accent-fg)]"
               >
-                {addedToQueue ? (
-                  <>
-                    <Check className="h-4 w-4 text-[var(--success-text)]" />{" "}
-                    Added to Review Queue
-                  </>
-                ) : (
-                  <>
-                    <BookmarkPlus className="h-4 w-4 text-[var(--accent)]" />{" "}
-                    Save for Review Tomorrow
-                  </>
-                )}
+                <UploadCloud className="h-4 w-4" />
+                Contribute Answers
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveSection("document")}
+                className="pressable inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 text-xs font-semibold text-[var(--text)] hover:border-[var(--accent)]"
+              >
+                <FileText className="h-4 w-4" />
+                Back to Document (Questions)
               </button>
             </div>
-
-            {resource.description && (
-              <div className="text-xs leading-relaxed text-[var(--muted)] [overflow-wrap:anywhere]">
-                <span className="font-semibold text-[var(--text)]">Notes: </span>
-                {resource.description}
-              </div>
-            )}
           </div>
-        </aside>
+        )}
       </div>
     </DialogShell>
   );

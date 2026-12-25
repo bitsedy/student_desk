@@ -7,12 +7,21 @@ import {
   Search,
   UploadCloud,
 } from "lucide-react";
-import { UMAT_LEVELS, UMAT_SEMESTERS } from "../../shared/types";
+import {
+  UMAT_LEVELS,
+  UMAT_SEMESTERS,
+  type UmatCampus,
+} from "../../shared/types";
 import { PROGRAM_BY_CODE, UMAT_PROGRAMS } from "../../shared/umatPrograms";
 import { useApp } from "../context/AppContext";
 import { cn, pluralize } from "../lib/format";
 import { daysUntilISO } from "../lib/storage";
 import { AvailableSoonCard } from "../components/common/AvailableSoonCard";
+import {
+  CampusSelector,
+  MainCampusUnavailableCard,
+} from "../components/common/CampusSelector";
+import { LeaderMiniStrip } from "../components/common/LeaderBrandingView";
 import { SelectField } from "../components/ui/SelectField";
 
 const PAGE_SIZE = 24;
@@ -20,12 +29,15 @@ const PAGE_SIZE = 24;
 export function LibraryPage() {
   const {
     catalog,
+    branding,
     progress,
     toggleCourseSelection,
     setAcademicProfile,
     openContributeModal,
+    setInitiativeOpen,
   } = useApp();
 
+  const selectedCampus: UmatCampus = progress.preferredCampus || "essikado";
   const [query, setQuery] = useState("");
   const [selectedProgram, setSelectedProgram] = useState<string>(
     progress.preferredProgram || "ALL"
@@ -55,13 +67,24 @@ export function LibraryPage() {
     onlyMine,
   ]);
 
+  const essikadoCourses = useMemo(
+    () =>
+      catalog.courses.filter((c) => (c.campus || "essikado") === "essikado"),
+    [catalog.courses]
+  );
+
+  const essikadoCourseIds = useMemo(
+    () => new Set(essikadoCourses.map((c) => c.id)),
+    [essikadoCourses]
+  );
+
   const availableYears = useMemo(() => {
     const years = new Set<string>();
     for (const r of catalog.resources) {
-      if (r.year) years.add(r.year);
+      if (r.year && essikadoCourseIds.has(r.courseId)) years.add(r.year);
     }
     return ["ALL", ...Array.from(years).sort((a, b) => b.localeCompare(a))];
-  }, [catalog.resources]);
+  }, [catalog.resources, essikadoCourseIds]);
 
   const resourceStatsByCourse = useMemo(() => {
     const map = new Map<
@@ -91,7 +114,9 @@ export function LibraryPage() {
         (typeFilter === "past_quiz" &&
           (r.category === "past_quiz" || r.category === "past_test")) ||
         (typeFilter === "materials" &&
-          ["handout", "ppt", "project", "other"].includes(r.category));
+          ["handout", "ppt", "project", "watch_out", "other"].includes(
+            r.category
+          ));
       const textOk = !q || r.title.toLowerCase().includes(q);
 
       if (yearOk && typeOk && textOk) {
@@ -104,19 +129,21 @@ export function LibraryPage() {
   }, [catalog.resources, query, selectedYear, typeFilter]);
 
   const filteredCourses = useMemo(() => {
+    if (selectedCampus !== "essikado") return [];
     const q = query.trim().toLowerCase();
-    return catalog.courses.filter((c) => {
+    return essikadoCourses.filter((c) => {
       if (onlyMine && !progress.selectedCourseIds.includes(c.id)) return false;
-      if (
-        selectedProgram !== "ALL" &&
-        !c.programs?.includes(selectedProgram) &&
-        !c.department
-          .toLowerCase()
-          .includes(
-            (PROGRAM_BY_CODE[selectedProgram]?.name || "").toLowerCase()
-          )
-      ) {
-        return false;
+      if (selectedProgram !== "ALL") {
+        const matchesProgram =
+          selectedProgram === "GEN"
+            ? Boolean(c.programs?.includes("GEN")) ||
+              c.code.startsWith("GN ") ||
+              c.code.startsWith("UMaT ")
+            : c.code
+                .toUpperCase()
+                .startsWith(`${selectedProgram.toUpperCase()} `) ||
+              (c.programs?.length === 1 && c.programs[0] === selectedProgram);
+        if (!matchesProgram) return false;
       }
       if (selectedLevel !== "ALL" && c.level !== selectedLevel) return false;
       if (selectedSemester !== "ALL" && c.semester !== selectedSemester)
@@ -137,7 +164,8 @@ export function LibraryPage() {
       );
     });
   }, [
-    catalog.courses,
+    essikadoCourses,
+    selectedCampus,
     onlyMine,
     progress.selectedCourseIds,
     query,
@@ -153,7 +181,7 @@ export function LibraryPage() {
 
   const activeProgName =
     selectedProgram === "ALL"
-      ? "All UMaT Programmes"
+      ? "All Essikado Programmes"
       : `${selectedProgram} — ${PROGRAM_BY_CODE[selectedProgram]?.name || selectedProgram}`;
 
   const resetFilters = () => {
@@ -208,46 +236,56 @@ export function LibraryPage() {
         aria-label="Course Filters"
         className="space-y-4 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5"
       >
-        {/* Search Input */}
-        <div className="flex min-h-[44px] items-center gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3.5 py-2 focus-within:border-[var(--accent)]">
-          <Search className="h-4 w-4 shrink-0 text-[var(--muted)]" />
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search courses or past papers..."
-            className="w-full min-w-0 bg-transparent text-sm text-[var(--text)] placeholder:text-[var(--muted)] focus:outline-none"
-          />
-        </div>
+        {/* Campus Selector */}
+        <CampusSelector
+          value={selectedCampus}
+          onChange={(campus) =>
+            setAcademicProfile({ preferredCampus: campus })
+          }
+        />
 
-        {/* Step 1: Programme & Year Dropdowns */}
-        <div className="grid gap-3 sm:grid-cols-3">
-          <div className="sm:col-span-2">
-            <label
-              htmlFor="lib-program"
-              className="mb-1 block text-[11px] font-bold text-[var(--muted)]"
-            >
-              1. Programme / Department
-            </label>
-            <SelectField
-              id="lib-program"
-              value={selectedProgram}
-              onChange={(e) => {
-                setSelectedProgram(e.target.value);
-                setAcademicProfile({
-                  preferredProgram:
-                    e.target.value === "ALL" ? undefined : e.target.value,
-                });
-              }}
-            >
-              <option value="ALL">All UMaT Programmes</option>
-              {UMAT_PROGRAMS.map((p) => (
-                <option key={p.code} value={p.code}>
-                  {p.code} — {p.name}
-                </option>
-              ))}
-            </SelectField>
-          </div>
+        {selectedCampus === "essikado" && (
+          <>
+            {/* Search Input */}
+            <div className="flex min-h-[44px] items-center gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3.5 py-2 focus-within:border-[var(--accent)]">
+              <Search className="h-4 w-4 shrink-0 text-[var(--muted)]" />
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search courses or past papers..."
+                className="w-full min-w-0 bg-transparent text-sm text-[var(--text)] placeholder:text-[var(--muted)] focus:outline-none"
+              />
+            </div>
+
+            {/* Step 1: Programme & Year Dropdowns */}
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div className="sm:col-span-2">
+                <label
+                  htmlFor="lib-program"
+                  className="mb-1 block text-[11px] font-bold text-[var(--muted)]"
+                >
+                  1. Programme / Department
+                </label>
+                <SelectField
+                  id="lib-program"
+                  value={selectedProgram}
+                  onChange={(e) => {
+                    setSelectedProgram(e.target.value);
+                    setAcademicProfile({
+                      preferredProgram:
+                        e.target.value === "ALL" ? undefined : e.target.value,
+                    });
+                  }}
+                >
+                  <option value="ALL">All Essikado Programmes</option>
+                  {UMAT_PROGRAMS.map((p) => (
+                    <option key={p.code} value={p.code}>
+                      {p.code} — {p.name}
+                    </option>
+                  ))}
+                </SelectField>
+              </div>
 
           <div>
             <label
@@ -365,9 +403,30 @@ export function LibraryPage() {
             </button>
           </div>
         </div>
+          </>
+        )}
       </section>
 
-      {/* Breadcrumb & Count Bar */}
+      {selectedCampus === "main" ? (
+        <MainCampusUnavailableCard
+          onSwitchToEssikado={() =>
+            setAcademicProfile({ preferredCampus: "essikado" })
+          }
+          onContribute={() =>
+            openContributeModal({
+              program: selectedProgram === "ALL" ? "GEN" : selectedProgram,
+              level: selectedLevel === "ALL" ? "Level 100" : selectedLevel,
+              semester:
+                selectedSemester === "ALL"
+                  ? "First Semester"
+                  : selectedSemester,
+              category: "past_exam",
+            })
+          }
+        />
+      ) : (
+        <>
+          {/* Breadcrumb & Count Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-[var(--muted)]">
         <p className="min-w-0 [overflow-wrap:anywhere]">
           <span className="font-semibold text-[var(--text)]">
@@ -540,6 +599,13 @@ export function LibraryPage() {
           )}
         </>
       )}
+        </>
+      )}
+
+      <LeaderMiniStrip
+        branding={branding}
+        onOpenModal={() => setInitiativeOpen(true)}
+      />
     </div>
   );
 }

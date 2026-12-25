@@ -111,6 +111,7 @@ export default async (req: Request) => {
         code: finalCourseCode || "UMaT",
         title: finalCourseTitle || finalTitle,
         department: deptInfo?.name || "General & University Core",
+        campus: "essikado",
         programs: [finalProgram],
         level: finalLevel,
         semester: finalSemester,

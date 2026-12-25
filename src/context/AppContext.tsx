@@ -15,6 +15,7 @@ import type {
   ReviewItem,
   StudentProgress,
   StudyBlock,
+  UmatCampus,
 } from "../../shared/types";
 import {
   computeStreakUpdate,
@@ -88,6 +89,7 @@ interface AppContextValue {
   setCatalogDirect: (next: CatalogData) => void;
   setBrandingDirect: (next: LeaderBranding) => void;
   setAcademicProfile: (profile: {
+    preferredCampus?: UmatCampus;
     preferredProgram?: string;
     preferredLevel?: string;
     preferredSemester?: string;
@@ -274,6 +276,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const setAcademicProfile = useCallback(
     (profile: {
+      preferredCampus?: UmatCampus;
       preferredProgram?: string;
       preferredLevel?: string;
       preferredSemester?: string;

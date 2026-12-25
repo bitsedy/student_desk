@@ -50,6 +50,7 @@ export default async (req: Request) => {
       code,
       title,
       department: (body.department || "General").trim(),
+      campus: body.campus || "essikado",
       programs: Array.isArray(body.programs) && body.programs.length > 0 ? body.programs : undefined,
       level: (body.level || "Level 100").trim(),
       semester: (body.semester || "First Semester").trim() || undefined,

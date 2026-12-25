@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useApp } from "../../context/AppContext";
+import { sanitizeResourceTitleForCourse } from "../../lib/courseSanitize";
 import { isIOSDevice } from "../../lib/push";
 import { DialogShell } from "../ui/DialogShell";
 
@@ -180,7 +181,7 @@ export function GlobalSearchModal() {
                         <FileText className="h-4 w-4 shrink-0 text-[var(--accent)]" />
                         <div className="min-w-0 flex-1">
                           <p className="text-sm font-medium text-[var(--text)] [overflow-wrap:anywhere]">
-                            {res.title}
+                            {sanitizeResourceTitleForCourse(res.title, course)}
                           </p>
                           <p className="text-xs text-[var(--muted)]">
                             {course?.code || "Course"} ·{" "}

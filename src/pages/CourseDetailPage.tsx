@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
+  AlertTriangle,
   ArrowLeft,
   Bookmark,
   Check,
+  CheckCircle2,
   Download,
   FileSpreadsheet,
   FileText,
@@ -15,6 +17,11 @@ import { toast } from "sonner";
 import type { ResourceCategory, ResourceItem } from "../../shared/types";
 import { useApp } from "../context/AppContext";
 import { cn } from "../lib/format";
+import {
+  isResourceStrictlyForCourse,
+  sanitizeDownloadFileName,
+  sanitizeResourceTitleForCourse,
+} from "../lib/courseSanitize";
 import { ResourceViewerModal } from "../components/library/ResourceViewerModal";
 import { AvailableSoonCard } from "../components/common/AvailableSoonCard";
 
@@ -33,6 +40,7 @@ const CATEGORY_LABEL: Record<ResourceCategory, string> = {
   handout: "Handout",
   ppt: "PPT Slides",
   project: "Project",
+  watch_out: "Watch Out",
   other: "Document",
 };
 
@@ -74,8 +82,11 @@ export function CourseDetailPage() {
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const courseResources = useMemo(
-    () => catalog.resources.filter((r) => r.courseId === courseId),
-    [catalog.resources, courseId]
+    () =>
+      course
+        ? catalog.resources.filter((r) => isResourceStrictlyForCourse(r, course))
+        : [],
+    [catalog.resources, course]
   );
 
   useEffect(() => {
@@ -84,6 +95,7 @@ export function CourseDetailPage() {
     const found = courseResources.find((r) => r.id === itemId);
     if (found) {
       setActiveResource(found);
+      if (found.category === "watch_out") return;
       if (QUIZ_CATEGORIES.includes(found.category)) setTab("quizzes");
       else if (MATERIAL_CATEGORIES.includes(found.category)) setTab("materials");
       else setTab("exams");
@@ -111,6 +123,9 @@ export function CourseDetailPage() {
   const isSelected = progress.selectedCourseIds.includes(course.id);
   const currentExam = progress.exams.find((e) => e.courseId === course.id);
 
+  const watchOutItems = courseResources.filter(
+    (r) => r.category === "watch_out"
+  );
   const examItems = courseResources.filter((r) => r.category === "past_exam");
   const quizItems = courseResources.filter((r) =>
     QUIZ_CATEGORIES.includes(r.category)
@@ -238,6 +253,111 @@ export function CourseDetailPage() {
         />
       </div>
 
+      {/* Watch Out Spotlight Card (Possible Exam Questions) */}
+      <section
+        aria-label="Watch Out — Possible Exam Questions"
+        className="rounded-3xl border-2 border-[var(--highlight)]/70 bg-[var(--highlight-soft)]/45 p-4 sm:p-5"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+            <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[var(--highlight)] text-white shadow-xs">
+              <AlertTriangle className="h-5 w-5" />
+            </span>
+            <h2 className="text-base font-extrabold text-[var(--text)] sm:text-lg">
+              Watch Out
+            </h2>
+            <span className="rounded-full bg-[var(--highlight)]/15 px-2.5 py-0.5 text-[11px] font-bold text-[var(--highlight)]">
+              Possible Exam Questions
+            </span>
+          </div>
+          <span className="tabular-nums inline-flex h-7 min-w-7 items-center justify-center rounded-full bg-[var(--highlight)] px-2 text-xs font-extrabold text-white">
+            {watchOutItems.length}
+          </span>
+        </div>
+
+        <p className="mt-2 text-xs font-medium text-[var(--muted)] sm:text-sm">
+          Possible occurring exam questions &amp; leaks posted by Admin for{" "}
+          {course.code}.
+        </p>
+
+        {watchOutItems.length > 0 ? (
+          <div className="mt-4 space-y-2.5">
+            {watchOutItems.map((res) => {
+              const displayTitle = sanitizeResourceTitleForCourse(
+                res.title,
+                course
+              );
+              const downloadFileName = sanitizeDownloadFileName(
+                res.title,
+                course,
+                res.fileName
+              );
+              const downloadHref =
+                res.downloadUrl || res.previewUrl || res.driveUrl;
+              const hasAnswers = Boolean(
+                res.answerPreviewUrl || res.answerText
+              );
+              return (
+                <div
+                  key={res.id}
+                  className="flex min-w-0 flex-col justify-between gap-3 rounded-2xl border border-[var(--highlight)]/35 bg-[var(--surface)] p-3.5 sm:flex-row sm:items-center sm:p-4"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {res.yearOrTerm && (
+                        <span className="rounded-md bg-[var(--highlight-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--highlight)]">
+                          {res.yearOrTerm}
+                        </span>
+                      )}
+                      {hasAnswers && (
+                        <span className="inline-flex items-center gap-1 rounded-md bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent-soft-text)]">
+                          <CheckCircle2 className="h-3 w-3" />
+                          Answers
+                        </span>
+                      )}
+                    </div>
+                    <h3 className="mt-1 text-sm font-bold text-[var(--text)] [overflow-wrap:anywhere]">
+                      {displayTitle}
+                    </h3>
+                    {res.description && (
+                      <p className="mt-0.5 text-xs text-[var(--muted)] [overflow-wrap:anywhere]">
+                        {res.description}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setActiveResource(res)}
+                      className="pressable inline-flex min-h-[44px] flex-1 items-center justify-center whitespace-nowrap rounded-xl bg-[var(--highlight)] px-4 text-xs font-bold text-white sm:flex-none"
+                    >
+                      View Paper
+                    </button>
+                    {downloadHref && (
+                      <a
+                        href={downloadHref}
+                        download={downloadFileName}
+                        className="pressable inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--highlight)]/40 bg-[var(--surface-2)] text-[var(--text)] hover:border-[var(--highlight)]"
+                        aria-label={`Download ${displayTitle}`}
+                        title="Download"
+                      >
+                        <Download className="h-4 w-4" />
+                      </a>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <p className="mt-3 rounded-2xl border border-dashed border-[var(--highlight)]/45 bg-[var(--surface)]/75 px-4 py-3 text-xs font-medium text-[var(--muted)] sm:text-sm">
+            No possible exam questions posted by Admin for {course.code} yet.
+            Check back closer to exam week.
+          </p>
+        )}
+      </section>
+
       {/* 3-Way Segmented Switch: Past Exams | Past Quizzes | Materials */}
       <div className="grid grid-cols-3 gap-1 rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-1">
         {(
@@ -340,6 +460,16 @@ export function CourseDetailPage() {
         <div className="space-y-3">
           {visibleResources.map((res) => {
             const isPinned = progress.pinnedResourceIds.includes(res.id);
+            const displayTitle = sanitizeResourceTitleForCourse(
+              res.title,
+              course
+            );
+            const downloadFileName = sanitizeDownloadFileName(
+              res.title,
+              course,
+              res.fileName
+            );
+            const hasAnswers = Boolean(res.answerPreviewUrl || res.answerText);
             const downloadHref =
               res.downloadUrl || res.previewUrl || res.driveUrl;
             return (
@@ -356,6 +486,12 @@ export function CourseDetailPage() {
                       <span className="rounded-md bg-[var(--surface-2)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent)]">
                         {CATEGORY_LABEL[res.category]}
                       </span>
+                      {hasAnswers && (
+                        <span className="inline-flex items-center gap-1 rounded-md bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent-soft-text)]">
+                          <CheckCircle2 className="h-3 w-3" />
+                          Answers
+                        </span>
+                      )}
                       {res.yearOrTerm && (
                         <span className="text-xs text-[var(--muted)]">
                           {res.yearOrTerm}
@@ -368,7 +504,7 @@ export function CourseDetailPage() {
                       )}
                     </div>
                     <h3 className="mt-1 text-sm font-bold text-[var(--text)] [overflow-wrap:anywhere]">
-                      {res.title}
+                      {displayTitle}
                     </h3>
                     {res.description && (
                       <p className="mt-0.5 text-xs text-[var(--muted)] [overflow-wrap:anywhere]">
@@ -384,15 +520,15 @@ export function CourseDetailPage() {
                     onClick={() => setActiveResource(res)}
                     className="pressable inline-flex min-h-[44px] flex-1 items-center justify-center whitespace-nowrap rounded-xl bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--accent-fg)] sm:flex-none"
                   >
-                    Open & Practice
+                    Open Paper
                   </button>
 
                   {downloadHref && (
                     <a
                       href={downloadHref}
-                      download={res.fileName || `${res.title}.pdf`}
+                      download={downloadFileName}
                       className="pressable inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text)] hover:border-[var(--accent)]"
-                      aria-label={`Download ${res.title}`}
+                      aria-label={`Download ${displayTitle}`}
                       title="Download"
                     >
                       <Download className="h-4 w-4" />

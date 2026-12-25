@@ -12,19 +12,33 @@ import {
   UMAT_LEVELS,
   UMAT_SEMESTERS,
   type ResourceItem,
+  type UmatCampus,
 } from "../../shared/types";
 import { PROGRAM_BY_CODE, UMAT_PROGRAMS } from "../../shared/umatPrograms";
 import { useApp } from "../context/AppContext";
 import { cn, pluralize } from "../lib/format";
 import { ResourceViewerModal } from "../components/library/ResourceViewerModal";
 import { AvailableSoonCard } from "../components/common/AvailableSoonCard";
+import {
+  CampusSelector,
+  MainCampusUnavailableCard,
+} from "../components/common/CampusSelector";
+import { LeaderMiniStrip } from "../components/common/LeaderBrandingView";
 import { SelectField } from "../components/ui/SelectField";
 
 const COURSE_PAGE_SIZE = 24;
 
 export function QuizzesPage() {
-  const { catalog, progress, setAcademicProfile, openContributeModal } =
-    useApp();
+  const {
+    catalog,
+    branding,
+    progress,
+    setAcademicProfile,
+    openContributeModal,
+    setInitiativeOpen,
+  } = useApp();
+
+  const selectedCampus: UmatCampus = progress.preferredCampus || "essikado";
 
   const [selectedLevel, setSelectedLevel] = useState<string>(
     progress.preferredLevel &&
@@ -50,20 +64,28 @@ export function QuizzesPage() {
     setVisibleLimit(COURSE_PAGE_SIZE);
   }, [selectedLevel, selectedProgram, selectedSemester, query]);
 
+  const essikadoCourses = useMemo(
+    () =>
+      catalog.courses.filter((c) => (c.campus || "essikado") === "essikado"),
+    [catalog.courses]
+  );
+
   const coursesInScope = useMemo(() => {
+    if (selectedCampus !== "essikado") return [];
     const q = query.trim().toLowerCase();
-    return catalog.courses.filter((c) => {
+    return essikadoCourses.filter((c) => {
       if (c.level !== selectedLevel) return false;
-      if (
-        selectedProgram !== "ALL" &&
-        !c.programs?.includes(selectedProgram) &&
-        !c.department
-          .toLowerCase()
-          .includes(
-            (PROGRAM_BY_CODE[selectedProgram]?.name || "").toLowerCase()
-          )
-      ) {
-        return false;
+      if (selectedProgram !== "ALL") {
+        const matchesProgram =
+          selectedProgram === "GEN"
+            ? Boolean(c.programs?.includes("GEN")) ||
+              c.code.startsWith("GN ") ||
+              c.code.startsWith("UMaT ")
+            : c.code
+                .toUpperCase()
+                .startsWith(`${selectedProgram.toUpperCase()} `) ||
+              (c.programs?.length === 1 && c.programs[0] === selectedProgram);
+        if (!matchesProgram) return false;
       }
       if (selectedSemester !== "ALL" && c.semester !== selectedSemester) {
         return false;
@@ -73,7 +95,14 @@ export function QuizzesPage() {
         c.code.toLowerCase().includes(q) || c.title.toLowerCase().includes(q)
       );
     });
-  }, [catalog.courses, query, selectedLevel, selectedProgram, selectedSemester]);
+  }, [
+    essikadoCourses,
+    selectedCampus,
+    query,
+    selectedLevel,
+    selectedProgram,
+    selectedSemester,
+  ]);
 
   const quizzesByCourse = useMemo(() => {
     const map = new Map<string, ResourceItem[]>();
@@ -104,7 +133,7 @@ export function QuizzesPage() {
 
   const activeProgLabel =
     selectedProgram === "ALL"
-      ? "All UMaT Programmes"
+      ? "All Essikado Programmes"
       : PROGRAM_BY_CODE[selectedProgram]?.name || selectedProgram;
 
   return (
@@ -138,87 +167,117 @@ export function QuizzesPage() {
         </button>
       </div>
 
-      {/* Level 100-400 Selector Tabs */}
-      <div className="grid grid-cols-4 gap-1 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-1.5">
-        {UMAT_LEVELS.map((lvl) => {
-          const active = selectedLevel === lvl;
-          const shortCode = lvl.replace("Level ", "L");
-          return (
-            <button
-              key={lvl}
-              type="button"
-              onClick={() => {
-                setSelectedLevel(lvl);
-                setAcademicProfile({ preferredLevel: lvl });
-              }}
-              className={cn(
-                "pressable min-h-[44px] rounded-xl px-1 text-xs font-bold",
-                active
-                  ? "bg-[var(--accent)] text-[var(--accent-fg)]"
-                  : "text-[var(--muted)] hover:bg-[var(--surface-2)]"
-              )}
-            >
-              <span className="min-[360px]:hidden">{shortCode}</span>
-              <span className="hidden min-[360px]:inline">{lvl}</span>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Programme, Semester & Search Bar */}
+      {/* Campus & Level Filter Panel */}
       <div className="space-y-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
-        <div className="grid gap-2.5 sm:grid-cols-2">
-          <SelectField
-            aria-label="Filter quizzes by UMaT Programme"
-            value={selectedProgram}
-            onChange={(e) => {
-              setSelectedProgram(e.target.value);
-              setAcademicProfile({
-                preferredProgram:
-                  e.target.value === "ALL" ? undefined : e.target.value,
-              });
-            }}
-          >
-            <option value="ALL">All UMaT Programmes</option>
-            {UMAT_PROGRAMS.map((p) => (
-              <option key={p.code} value={p.code}>
-                {p.code} — {p.name}
-              </option>
-            ))}
-          </SelectField>
+        <CampusSelector
+          value={selectedCampus}
+          onChange={(campus) =>
+            setAcademicProfile({ preferredCampus: campus })
+          }
+        />
 
-          <div className="flex h-11 items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 focus-within:border-[var(--accent)]">
-            <Search className="h-4 w-4 shrink-0 text-[var(--muted)]" />
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search course code or quiz..."
-              className="w-full min-w-0 bg-transparent text-xs text-[var(--text)] placeholder:text-[var(--muted)] focus:outline-none"
-            />
-          </div>
-        </div>
+        {selectedCampus === "essikado" && (
+          <>
+            {/* Level 100-400 Selector Tabs */}
+            <div className="grid grid-cols-4 gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-1">
+              {UMAT_LEVELS.map((lvl) => {
+                const active = selectedLevel === lvl;
+                const shortCode = lvl.replace("Level ", "L");
+                return (
+                  <button
+                    key={lvl}
+                    type="button"
+                    onClick={() => {
+                      setSelectedLevel(lvl);
+                      setAcademicProfile({ preferredLevel: lvl });
+                    }}
+                    className={cn(
+                      "pressable min-h-[44px] rounded-lg px-1 text-xs font-bold",
+                      active
+                        ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                        : "text-[var(--muted)] hover:bg-[var(--surface)]"
+                    )}
+                  >
+                    <span className="min-[360px]:hidden">{shortCode}</span>
+                    <span className="hidden min-[360px]:inline">{lvl}</span>
+                  </button>
+                );
+              })}
+            </div>
 
-        <div className="flex flex-wrap gap-2">
-          {["ALL", ...UMAT_SEMESTERS].map((sem) => (
-            <button
-              key={sem}
-              type="button"
-              onClick={() => setSelectedSemester(sem)}
-              className={cn(
-                "pressable min-h-[44px] rounded-full px-3.5 text-xs font-semibold",
-                selectedSemester === sem
-                  ? "bg-[var(--accent-soft)] text-[var(--accent-soft-text)]"
-                  : "border border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)] hover:border-[var(--accent)]"
-              )}
-            >
-              {sem === "ALL" ? "All Semesters" : sem}
-            </button>
-          ))}
-        </div>
+            <div className="grid gap-2.5 sm:grid-cols-2">
+              <SelectField
+                aria-label="Filter quizzes by Essikado Programme"
+                value={selectedProgram}
+                onChange={(e) => {
+                  setSelectedProgram(e.target.value);
+                  setAcademicProfile({
+                    preferredProgram:
+                      e.target.value === "ALL" ? undefined : e.target.value,
+                  });
+                }}
+              >
+                <option value="ALL">All Essikado Programmes</option>
+                {UMAT_PROGRAMS.map((p) => (
+                  <option key={p.code} value={p.code}>
+                    {p.code} — {p.name}
+                  </option>
+                ))}
+              </SelectField>
+
+              <div className="flex h-11 items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 focus-within:border-[var(--accent)]">
+                <Search className="h-4 w-4 shrink-0 text-[var(--muted)]" />
+                <input
+                  type="search"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Search course code or quiz..."
+                  className="w-full min-w-0 bg-transparent text-xs text-[var(--text)] placeholder:text-[var(--muted)] focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              {["ALL", ...UMAT_SEMESTERS].map((sem) => (
+                <button
+                  key={sem}
+                  type="button"
+                  onClick={() => setSelectedSemester(sem)}
+                  className={cn(
+                    "pressable min-h-[44px] rounded-full px-3.5 text-xs font-semibold",
+                    selectedSemester === sem
+                      ? "bg-[var(--accent-soft)] text-[var(--accent-soft-text)]"
+                      : "border border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)] hover:border-[var(--accent)]"
+                  )}
+                >
+                  {sem === "ALL" ? "All Semesters" : sem}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
       </div>
 
-      {/* Available Past Quizzes in this Level/Programme */}
+      {selectedCampus === "main" ? (
+        <MainCampusUnavailableCard
+          onSwitchToEssikado={() =>
+            setAcademicProfile({ preferredCampus: "essikado" })
+          }
+          onContribute={() =>
+            openContributeModal({
+              program: selectedProgram === "ALL" ? "GEN" : selectedProgram,
+              level: selectedLevel,
+              semester:
+                selectedSemester === "ALL"
+                  ? "First Semester"
+                  : selectedSemester,
+              category: "past_quiz",
+            })
+          }
+        />
+      ) : (
+        <>
+          {/* Available Past Quizzes in this Level/Programme */}
       <section aria-label="Available Quizzes" className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="flex min-w-0 items-center gap-2 text-base font-bold text-[var(--text)]">
@@ -379,6 +438,13 @@ export function QuizzesPage() {
           </div>
         )}
       </section>
+        </>
+      )}
+
+      <LeaderMiniStrip
+        branding={branding}
+        onOpenModal={() => setInitiativeOpen(true)}
+      />
 
       <ResourceViewerModal
         resource={activeResource}

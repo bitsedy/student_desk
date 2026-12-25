@@ -62,7 +62,7 @@ export async function readCatalog(): Promise<CatalogData> {
     !data ||
     !Array.isArray(data.courses) ||
     !Array.isArray(data.resources) ||
-    (data.catalogVersion || 1) < 3
+    (data.catalogVersion || 1) < 4
   ) {
     return structuredClone(getSeededUmatCatalog());
   }
@@ -73,7 +73,7 @@ export async function writeCatalog(catalog: CatalogData): Promise<CatalogData> {
   const seed = getSeededUmatCatalog();
   const next: CatalogData = {
     ...catalog,
-    catalogVersion: 3,
+    catalogVersion: 4,
     rootDriveFolderUrl: catalog.rootDriveFolderUrl || seed.rootDriveFolderUrl,
     updatedAt: new Date().toISOString(),
   };
@@ -84,7 +84,7 @@ export async function writeCatalog(catalog: CatalogData): Promise<CatalogData> {
 export async function readBranding(): Promise<LeaderBranding> {
   const store = getCatalogStore();
   const data = (await store.get(BRANDING_KEY, { type: "json" })) as LeaderBranding | null;
-  if (!data || typeof data.leaderName !== "string" || (data.brandingVersion || 1) < 3) {
+  if (!data || typeof data.leaderName !== "string" || (data.brandingVersion || 1) < 4) {
     return structuredClone(DEFAULT_BRANDING);
   }
   return { ...DEFAULT_BRANDING, ...data };
@@ -94,7 +94,7 @@ export async function writeBranding(branding: LeaderBranding): Promise<LeaderBra
   const next: LeaderBranding = {
     ...DEFAULT_BRANDING,
     ...branding,
-    brandingVersion: 3,
+    brandingVersion: 4,
     updatedAt: new Date().toISOString(),
   };
   await getCatalogStore().setJSON(BRANDING_KEY, next);

@@ -12,6 +12,7 @@ export const UMAT_SEMESTERS = [
 
 export type UmatLevel = (typeof UMAT_LEVELS)[number];
 export type UmatSemester = (typeof UMAT_SEMESTERS)[number];
+export type UmatCampus = "essikado" | "main";
 
 export type ResourceCategory =
   | "past_quiz"
@@ -20,6 +21,7 @@ export type ResourceCategory =
   | "handout"
   | "ppt"
   | "project"
+  | "watch_out"
   | "other";
 
 export type ResourceSource = "google_drive" | "blob_upload" | "external_link";
@@ -43,6 +45,13 @@ export interface ResourceItem {
   fileName?: string;
   mimeType?: string;
   fileSize?: number;
+  answerPreviewUrl?: string;
+  answerDownloadUrl?: string;
+  answerFileName?: string;
+  answerMimeType?: string;
+  answerBlobKey?: string;
+  answerDriveFileId?: string;
+  answerText?: string;
   contributedBy?: string;
   createdAt: string;
 }
@@ -52,6 +61,7 @@ export interface Course {
   code: string;
   title: string;
   department: string;
+  campus?: UmatCampus;
   programs?: string[];
   level: string;
   semester?: string;
@@ -164,6 +174,7 @@ export interface StudySessionLog {
 
 export interface StudentProgress {
   selectedCourseIds: string[];
+  preferredCampus?: UmatCampus;
   preferredProgram?: string;
   preferredLevel?: string;
   preferredSemester?: string;

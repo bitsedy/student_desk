@@ -23,6 +23,7 @@ export const OFFLINE_PINS_CACHE = "sgd-offline-pins";
 
 export const EMPTY_PROGRESS: StudentProgress = {
   selectedCourseIds: [],
+  preferredCampus: "essikado",
   blocks: [],
   exams: [],
   reviewQueue: [],
@@ -92,7 +93,7 @@ export function loadCachedCatalog(): CatalogData {
     if (
       Array.isArray(parsed.courses) &&
       Array.isArray(parsed.resources) &&
-      (parsed.catalogVersion || 1) >= 3
+      (parsed.catalogVersion || 1) >= 4
     ) {
       return parsed;
     }
@@ -115,7 +116,7 @@ export function loadCachedBranding(): LeaderBranding {
     const raw = localStorage.getItem(KEYS.branding);
     if (!raw) return DEFAULT_BRANDING;
     const parsed = JSON.parse(raw) as LeaderBranding;
-    if ((parsed.brandingVersion || 1) < 3) {
+    if ((parsed.brandingVersion || 1) < 4) {
       return DEFAULT_BRANDING;
     }
     return { ...DEFAULT_BRANDING, ...parsed };
@@ -140,6 +141,10 @@ export function loadProgress(): StudentProgress {
     return {
       ...EMPTY_PROGRESS,
       ...parsed,
+      preferredCampus:
+        parsed.preferredCampus === "main" || parsed.preferredCampus === "essikado"
+          ? parsed.preferredCampus
+          : "essikado",
       selectedCourseIds: Array.isArray(parsed.selectedCourseIds)
         ? parsed.selectedCourseIds
         : [],
