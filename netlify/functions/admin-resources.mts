@@ -3,10 +3,13 @@ import type { Config } from "@netlify/functions";
 import { parseGoogleDriveUrl } from "../../shared/drive.ts";
 import type { ResourceCategory, ResourceItem } from "../../shared/types.ts";
 import {
+  appendAuditLog,
+  getClientIp,
   getFilesStore,
   readCatalog,
+  secureAdminJson,
   unauthorizedResponse,
-  verifyAdminPasskey,
+  verifyAdminRequest,
   writeCatalog,
 } from "./_lib/storage.ts";
 
@@ -22,9 +25,12 @@ const VALID_CATEGORIES = new Set<ResourceCategory>([
 ]);
 
 export default async (req: Request) => {
-  const auth = verifyAdminPasskey(req);
+  const auth = await verifyAdminRequest(req);
   if (!auth.authorized) {
-    return unauthorizedResponse();
+    return unauthorizedResponse(
+      auth.csrfFailed ? "Cross-origin request blocked." : undefined,
+      auth.csrfFailed ? 403 : 401
+    );
   }
 
   const catalog = await readCatalog();
@@ -172,7 +178,13 @@ export default async (req: Request) => {
     }
 
     const updated = await writeCatalog(catalog);
-    return Response.json({ resource: item, catalog: updated });
+    await appendAuditLog({
+      action: "resource_save",
+      status: "ok",
+      ip: getClientIp(req),
+      detail: `Saved ${category} "${title}" in ${courseId}.`,
+    });
+    return secureAdminJson({ resource: item, catalog: updated });
   }
 
   if (req.method === "DELETE") {
@@ -200,7 +212,13 @@ export default async (req: Request) => {
 
     catalog.resources = catalog.resources.filter((r) => r.id !== id);
     const updated = await writeCatalog(catalog);
-    return Response.json({ ok: true, catalog: updated });
+    await appendAuditLog({
+      action: "resource_delete",
+      status: "ok",
+      ip: getClientIp(req),
+      detail: `Deleted resource ${id}${target?.title ? ` ("${target.title}")` : ""}.`,
+    });
+    return secureAdminJson({ ok: true, catalog: updated });
   }
 
   return new Response("Method not allowed", { status: 405 });

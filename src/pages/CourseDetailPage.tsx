@@ -17,6 +17,7 @@ import { toast } from "sonner";
 import type { ResourceCategory, ResourceItem } from "../../shared/types";
 import { useApp } from "../context/AppContext";
 import { cn } from "../lib/format";
+import { trackEvent } from "../lib/analytics";
 import {
   isResourceStrictlyForCourse,
   sanitizeDownloadFileName,
@@ -88,6 +89,16 @@ export function CourseDetailPage() {
         : [],
     [catalog.resources, course]
   );
+
+  useEffect(() => {
+    if (!course) return;
+    trackEvent({
+      type: "course_open",
+      courseId: course.id,
+      courseCode: course.code,
+      campus: course.campus || "essikado",
+    });
+  }, [course?.id]);
 
   useEffect(() => {
     const itemId = searchParams.get("item");

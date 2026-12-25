@@ -552,18 +552,6 @@ function inferEssikadoProgramsFromKeywords(title) {
     lower.includes("analytics")
   ) {
     set.add("DS");
-  } else if (lower.includes("railway") || lower.includes("permanent way") || lower.includes("rolling stock")) {
-    set.add("RA");
-  } else if (lower.includes("plant maintenance") || lower.includes("maintenance engineering")) {
-    set.add("PM");
-  } else if (lower.includes("logistics") || lower.includes("supply chain") || lower.includes("transport planning")) {
-    set.add("LT");
-  } else if (lower.includes("cyber") || lower.includes("forensics") || lower.includes("cryptograph")) {
-    set.add("CY");
-  } else if (lower.includes("information systems") || lower.includes("enterprise system")) {
-    set.add("IS");
-  } else if (lower.includes("economics")) {
-    set.add("EC");
   } else if (
     lower.includes("strength of materials") ||
     lower.includes("fluid") ||
@@ -942,7 +930,7 @@ function buildCatalog(crawled) {
     );
 
   return {
-    catalogVersion: 5,
+    catalogVersion: 6,
     rootDriveFolderUrl: ROOT_FOLDER_URL,
     courses,
     resources,

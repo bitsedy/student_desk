@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
   Award,
@@ -23,6 +23,7 @@ import {
 import { Toaster } from "sonner";
 import { useApp } from "../../context/AppContext";
 import { cn } from "../../lib/format";
+import { trackEvent } from "../../lib/analytics";
 import { BrandMark, LogoLoader, LogoLoadingScreen } from "../common/BrandMark";
 import {
   InitiativeModal,
@@ -71,6 +72,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const navigate = useNavigate();
   const location = useLocation();
   const isAdminRoute = location.pathname.startsWith("/admin");
+
+  useEffect(() => {
+    if (isAdminRoute) return;
+    trackEvent({
+      type: "page_view",
+      path: location.pathname,
+      campus: progress.preferredCampus || "essikado",
+    });
+  }, [isAdminRoute, location.pathname, progress.preferredCampus]);
 
   return (
     <div className="min-h-screen bg-[var(--bg)] text-[var(--text)] md:flex">

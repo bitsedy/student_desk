@@ -24,7 +24,7 @@ export const UMAT_CAMPUSES: Record<UmatCampus, UmatCampusInfo> = {
     location: "Tarkwa",
     available: false,
     statusMessage:
-      "Main Campus (Tarkwa) is not yet available. All current courses and past papers are for the Essikado Campus.",
+      "Main Campus (Tarkwa) is not yet available. All current courses and past papers are strictly for the School of Railways & Infrastructure Development (SRID), Essikado Campus.",
   },
 };
 
@@ -38,22 +38,17 @@ export interface UmatProgramInfo {
 export const UMAT_ROOT_DRIVE_URL =
   "https://drive.google.com/drive/folders/1h4iOLT6ZpQvURAoPkYakCjxD2zbp9BVj";
 
+// Strictly programmes under the School of Railways & Infrastructure Development (SRID) — Essikado Campus only.
 export const ESSIKADO_PROGRAM_CODES = new Set([
   "CE",
-  "CV",
   "DS",
-  "EL",
-  "MC",
-  "GL",
-  "GM",
-  "ES",
   "MA",
-  "LT",
-  "RA",
-  "PM",
-  "CY",
-  "IS",
-  "EC",
+  "MC",
+  "EL",
+  "CV",
+  "GM",
+  "GL",
+  "ES",
   "GEN",
 ]);
 
@@ -62,97 +57,61 @@ export const UMAT_PROGRAMS: UmatProgramInfo[] = [
     id: "CE",
     code: "CE",
     name: "Computer Science & Engineering",
-    faculty: "Faculty of Computing & Mathematical Sciences",
-  },
-  {
-    id: "CV",
-    code: "CV",
-    name: "Civil Engineering",
-    faculty: "School of Railway & Infrastructure Development",
+    faculty: "Dept. of Computing & Data Analytics · SRID",
   },
   {
     id: "DS",
     code: "DS",
     name: "Data Science & Analytics",
-    faculty: "Faculty of Computing & Mathematical Sciences",
-  },
-  {
-    id: "EL",
-    code: "EL",
-    name: "Electrical & Electronic Engineering",
-    faculty: "Faculty of Engineering",
-  },
-  {
-    id: "MC",
-    code: "MC",
-    name: "Mechanical Engineering",
-    faculty: "Faculty of Engineering",
-  },
-  {
-    id: "GL",
-    code: "GL",
-    name: "Geological Engineering",
-    faculty: "Faculty of Geosciences & Environmental Studies",
-  },
-  {
-    id: "GM",
-    code: "GM",
-    name: "Geomatic Engineering",
-    faculty: "Faculty of Geosciences & Environmental Studies",
-  },
-  {
-    id: "ES",
-    code: "ES",
-    name: "Environmental & Safety Engineering",
-    faculty: "Faculty of Geosciences & Environmental Studies",
+    faculty: "Dept. of Computing & Data Analytics · SRID",
   },
   {
     id: "MA",
     code: "MA",
     name: "Mathematics",
-    faculty: "Faculty of Computing & Mathematical Sciences",
+    faculty: "Dept. of Computing & Data Analytics · SRID",
   },
   {
-    id: "LT",
-    code: "LT",
-    name: "Logistics & Transport Management",
-    faculty: "Faculty of Integrated Management Science",
+    id: "MC",
+    code: "MC",
+    name: "Mechanical Engineering",
+    faculty: "Dept. of Mechanical & Electrical Engineering · SRID",
   },
   {
-    id: "RA",
-    code: "RA",
-    name: "Railway & Infrastructure Engineering",
-    faculty: "School of Railway & Infrastructure Development",
+    id: "EL",
+    code: "EL",
+    name: "Electrical & Electronic Engineering",
+    faculty: "Dept. of Mechanical & Electrical Engineering · SRID",
   },
   {
-    id: "PM",
-    code: "PM",
-    name: "Plant & Maintenance Engineering",
-    faculty: "School of Railway & Infrastructure Development",
+    id: "CV",
+    code: "CV",
+    name: "Civil Engineering",
+    faculty: "Dept. of Geomatic & Civil Engineering · SRID",
   },
   {
-    id: "CY",
-    code: "CY",
-    name: "Cyber Security",
-    faculty: "Faculty of Computing & Mathematical Sciences",
+    id: "GM",
+    code: "GM",
+    name: "Geomatic Engineering",
+    faculty: "Dept. of Geomatic & Civil Engineering · SRID",
   },
   {
-    id: "IS",
-    code: "IS",
-    name: "Information Systems & Technology",
-    faculty: "Faculty of Computing & Mathematical Sciences",
+    id: "GL",
+    code: "GL",
+    name: "Geological Engineering",
+    faculty: "Dept. of Geological, Environmental & Safety Engineering · SRID",
   },
   {
-    id: "EC",
-    code: "EC",
-    name: "Economics & Industrial Organization",
-    faculty: "Faculty of Integrated Management Science",
+    id: "ES",
+    code: "ES",
+    name: "Environmental & Safety Engineering",
+    faculty: "Dept. of Geological, Environmental & Safety Engineering · SRID",
   },
   {
     id: "GEN",
     code: "GEN",
-    name: "General & University Core",
-    faculty: "University Core Courses",
+    name: "Technical Communication & SRID Core",
+    faculty: "Dept. of Technical Communication · SRID",
   },
 ];
 
@@ -160,8 +119,7 @@ export const PROGRAM_BY_CODE: Record<string, UmatProgramInfo> = Object.fromEntri
   UMAT_PROGRAMS.map((p) => [p.code, p])
 );
 
-// Baseline Essikado Campus (SRID) courses ensure every Essikado programme &
-// Level 100-400 slot is navigable, each strictly scoped to its own programme.
+// Baseline courses strictly under SRID (Essikado Campus) departments.
 export const UMAT_BASELINE_COURSES: Array<
   Omit<Course, "createdAt"> & { programs: string[]; campus: UmatCampus }
 > = [
@@ -175,7 +133,7 @@ export const UMAT_BASELINE_COURSES: Array<
     level: "Level 100",
     semester: "First Semester",
     description:
-      "DC/AC circuits, Ohm's and Kirchhoff's laws, network theorems, and single-phase power.",
+      "SRID · DC/AC circuits, Ohm's and Kirchhoff's laws, network theorems, and single-phase power.",
   },
   {
     id: "umat-153-linear-algebra",
@@ -187,7 +145,7 @@ export const UMAT_BASELINE_COURSES: Array<
     level: "Level 100",
     semester: "First Semester",
     description:
-      "Matrices, determinants, systems of linear equations, eigenvalues, and trigonometry.",
+      "SRID · Matrices, determinants, systems of linear equations, eigenvalues, and trigonometry.",
   },
   {
     id: "umat-155-technical-drawing",
@@ -199,7 +157,7 @@ export const UMAT_BASELINE_COURSES: Array<
     level: "Level 100",
     semester: "First Semester",
     description:
-      "Orthographic projection, isometric views, sectioning, and engineering conventions.",
+      "SRID · Orthographic projection, isometric views, sectioning, and engineering conventions.",
   },
   {
     id: "umat-156-engineering-drawing",
@@ -211,19 +169,19 @@ export const UMAT_BASELINE_COURSES: Array<
     level: "Level 100",
     semester: "Second Semester",
     description:
-      "Descriptive geometry, tolerances, assembly drawings, and CAD fundamentals.",
+      "SRID · Descriptive geometry, tolerances, assembly drawings, and CAD fundamentals.",
   },
   {
     id: "umat-158-academic-writing",
     code: "GN 158",
     title: "Academic Writing & Communication",
-    department: "General & University Core",
+    department: "Technical Communication & SRID Core",
     campus: "essikado",
     programs: ["GEN"],
     level: "Level 100",
     semester: "Second Semester",
     description:
-      "Technical communication, report writing, referencing, and academic literacy.",
+      "SRID · Technical communication, report writing, referencing, and academic literacy.",
   },
   {
     id: "umat-167-basic-mechanics",
@@ -235,7 +193,7 @@ export const UMAT_BASELINE_COURSES: Array<
     level: "Level 100",
     semester: "First Semester",
     description:
-      "Statics, force systems, equilibrium, centroids, friction, and particle kinematics.",
+      "SRID · Statics, force systems, equilibrium, centroids, friction, and particle kinematics.",
   },
   {
     id: "umat-173-vectors-geometry",
@@ -247,7 +205,7 @@ export const UMAT_BASELINE_COURSES: Array<
     level: "Level 100",
     semester: "First Semester",
     description:
-      "Vector algebra, dot/cross products, lines, planes, and conic sections.",
+      "SRID · Vector algebra, dot/cross products, lines, planes, and conic sections.",
   },
   {
     id: "umat-255-math-methods",
@@ -259,7 +217,7 @@ export const UMAT_BASELINE_COURSES: Array<
     level: "Level 200",
     semester: "First Semester",
     description:
-      "Multivariable calculus, partial differentiation, and multiple integrals.",
+      "SRID · Multivariable calculus, partial differentiation, and multiple integrals.",
   },
   {
     id: "umat-265-diff-eq",
@@ -271,7 +229,7 @@ export const UMAT_BASELINE_COURSES: Array<
     level: "Level 200",
     semester: "First Semester",
     description:
-      "Ordinary and partial differential equations, Laplace transforms, and boundary problems.",
+      "SRID · Ordinary and partial differential equations, Laplace transforms, and boundary problems.",
   },
   {
     id: "umat-361-prob-stats",
@@ -283,7 +241,7 @@ export const UMAT_BASELINE_COURSES: Array<
     level: "Level 300",
     semester: "First Semester",
     description:
-      "Probability distributions, estimation, hypothesis testing, and regression.",
+      "SRID · Probability distributions, estimation, hypothesis testing, and regression.",
   },
   {
     id: "umat-363-numerical-analysis",
@@ -295,7 +253,7 @@ export const UMAT_BASELINE_COURSES: Array<
     level: "Level 300",
     semester: "First Semester",
     description:
-      "Root finding, interpolation, numerical differentiation/integration, and linear solvers.",
+      "SRID · Root finding, interpolation, numerical differentiation/integration, and linear solvers.",
   },
   {
     id: "umat-367-ai-engineering",
@@ -307,31 +265,31 @@ export const UMAT_BASELINE_COURSES: Array<
     level: "Level 300",
     semester: "First Semester",
     description:
-      "Search algorithms, knowledge representation, machine learning, and engineering AI.",
+      "SRID · Search algorithms, knowledge representation, machine learning, and engineering AI.",
   },
   {
     id: "umat-451-entrepreneurship",
     code: "GN 451",
     title: "Entrepreneurship & Enterprise Development",
-    department: "General & University Core",
+    department: "Technical Communication & SRID Core",
     campus: "essikado",
     programs: ["GEN"],
     level: "Level 400",
     semester: "First Semester",
     description:
-      "Business planning, startup finance, innovation, and industrial management.",
+      "SRID · Business planning, startup finance, innovation, and industrial management.",
   },
   {
     id: "umat-458-management",
     code: "GN 458",
     title: "Principles of Management",
-    department: "General & University Core",
+    department: "Technical Communication & SRID Core",
     campus: "essikado",
     programs: ["GEN"],
     level: "Level 400",
     semester: "Second Semester",
     description:
-      "Organizational behavior, leadership, operations management, and strategy.",
+      "SRID · Organizational behavior, leadership, operations management, and strategy.",
   },
   {
     id: "umat-cv-171-intro-civil",
@@ -343,7 +301,7 @@ export const UMAT_BASELINE_COURSES: Array<
     level: "Level 100",
     semester: "First Semester",
     description:
-      "Fundamentals of civil engineering, infrastructure systems, materials, and professional practice.",
+      "SRID · Fundamentals of civil engineering, infrastructure systems, materials, and practice.",
   },
   {
     id: "umat-cv-273-theory-structures",
@@ -355,7 +313,7 @@ export const UMAT_BASELINE_COURSES: Array<
     level: "Level 200",
     semester: "First Semester",
     description:
-      "Structural equilibrium, determinate trusses, beams, frames, and influence lines.",
+      "SRID · Structural equilibrium, determinate trusses, beams, frames, and influence lines.",
   },
   {
     id: "umat-ds-155-data-science-r",
@@ -367,7 +325,7 @@ export const UMAT_BASELINE_COURSES: Array<
     level: "Level 100",
     semester: "First Semester",
     description:
-      "Data wrangling, exploratory data analysis, visualization, and reproducible analytics.",
+      "SRID · Data wrangling, exploratory data analysis, visualization, and reproducible analytics.",
   },
   {
     id: "umat-ds-173-cloud-computing",
@@ -379,78 +337,6 @@ export const UMAT_BASELINE_COURSES: Array<
     level: "Level 100",
     semester: "First Semester",
     description:
-      "Cloud platforms, distributed data storage, and scalable analytics pipelines.",
-  },
-  {
-    id: "umat-lt-251-logistics",
-    code: "LT 251",
-    title: "Supply Chain & Transport Logistics",
-    department: "Logistics & Transport Management",
-    campus: "essikado",
-    programs: ["LT"],
-    level: "Level 200",
-    semester: "First Semester",
-    description:
-      "Transport planning, freight operations, procurement, warehousing, and routing.",
-  },
-  {
-    id: "umat-ra-151-railway-eng",
-    code: "RA 151",
-    title: "Introduction to Railway & Infrastructure Engineering",
-    department: "Railway & Infrastructure Engineering",
-    campus: "essikado",
-    programs: ["RA"],
-    level: "Level 100",
-    semester: "First Semester",
-    description:
-      "Permanent way fundamentals, track geometry, rolling stock, and railway safety systems.",
-  },
-  {
-    id: "umat-pm-151-plant-maintenance",
-    code: "PM 151",
-    title: "Plant Maintenance & Reliability Fundamentals",
-    department: "Plant & Maintenance Engineering",
-    campus: "essikado",
-    programs: ["PM"],
-    level: "Level 100",
-    semester: "First Semester",
-    description:
-      "Preventive maintenance, machinery diagnostics, lubrication, and industrial safety.",
-  },
-  {
-    id: "umat-cy-251-cyber-foundations",
-    code: "CY 251",
-    title: "Foundations of Cyber Security",
-    department: "Cyber Security",
-    campus: "essikado",
-    programs: ["CY"],
-    level: "Level 200",
-    semester: "First Semester",
-    description:
-      "Threat modeling, CIA triad, operating system hardening, and network security basics.",
-  },
-  {
-    id: "umat-is-251-info-systems",
-    code: "IS 251",
-    title: "Information Systems Architecture",
-    department: "Information Systems & Technology",
-    campus: "essikado",
-    programs: ["IS"],
-    level: "Level 200",
-    semester: "First Semester",
-    description:
-      "Enterprise systems, database modeling, and IT infrastructure integration.",
-  },
-  {
-    id: "umat-ec-251-industrial-econ",
-    code: "EC 251",
-    title: "Industrial Economics & Optimization",
-    department: "Economics & Industrial Organization",
-    campus: "essikado",
-    programs: ["EC"],
-    level: "Level 200",
-    semester: "First Semester",
-    description:
-      "Market structure, pricing strategy, production theory, and industrial policy.",
+      "SRID · Cloud platforms, distributed data storage, and scalable analytics pipelines.",
   },
 ];

@@ -7,27 +7,30 @@ import type {
 } from "../../shared/types.ts";
 import { PROGRAM_BY_CODE } from "../../shared/umatPrograms.ts";
 import {
+  appendAuditLog,
+  getClientIp,
   getFilesStore,
   readCatalog,
   readContributions,
+  secureAdminJson,
   unauthorizedResponse,
-  verifyAdminPasskey,
+  verifyAdminRequest,
   writeCatalog,
   writeContributions,
 } from "./_lib/storage.ts";
 
 export default async (req: Request) => {
-  const auth = verifyAdminPasskey(req);
+  const auth = await verifyAdminRequest(req);
   if (!auth.authorized) {
-    return unauthorizedResponse();
+    return unauthorizedResponse(
+      auth.csrfFailed ? "Cross-origin request blocked." : undefined,
+      auth.csrfFailed ? 403 : 401
+    );
   }
 
   if (req.method === "GET") {
     const contributions = await readContributions();
-    return Response.json(
-      { contributions },
-      { headers: { "Cache-Control": "no-store" } }
-    );
+    return secureAdminJson({ contributions });
   }
 
   if (req.method === "POST") {
@@ -74,7 +77,13 @@ export default async (req: Request) => {
       }
       const remaining = contributions.filter((c) => c.id !== id);
       await writeContributions(remaining);
-      return Response.json({ ok: true, contributions: remaining });
+      await appendAuditLog({
+        action: "contribution_reject",
+        status: "ok",
+        ip: getClientIp(req),
+        detail: `Rejected submission ${id} (${sub.title}).`,
+      });
+      return secureAdminJson({ ok: true, contributions: remaining });
     }
 
     // Approve & publish into catalog
@@ -159,8 +168,14 @@ export default async (req: Request) => {
       reviewedAt: new Date().toISOString(),
     };
     await writeContributions(contributions);
+    await appendAuditLog({
+      action: "contribution_approve",
+      status: "ok",
+      ip: getClientIp(req),
+      detail: `Approved submission ${id} ("${finalTitle}") into ${targetCourse.code}.`,
+    });
 
-    return Response.json({
+    return secureAdminJson({
       ok: true,
       catalog: updatedCatalog,
       contributions,

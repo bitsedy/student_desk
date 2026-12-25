@@ -1,16 +1,22 @@
 import type { Config } from "@netlify/functions";
 import type { LeaderBranding } from "../../shared/types.ts";
 import {
+  appendAuditLog,
+  getClientIp,
   readBranding,
+  secureAdminJson,
   unauthorizedResponse,
-  verifyAdminPasskey,
+  verifyAdminRequest,
   writeBranding,
 } from "./_lib/storage.ts";
 
 export default async (req: Request) => {
-  const auth = verifyAdminPasskey(req);
+  const auth = await verifyAdminRequest(req);
   if (!auth.authorized) {
-    return unauthorizedResponse();
+    return unauthorizedResponse(
+      auth.csrfFailed ? "Cross-origin request blocked." : undefined,
+      auth.csrfFailed ? 403 : 401
+    );
   }
 
   const current = await readBranding();
@@ -36,7 +42,13 @@ export default async (req: Request) => {
     updatedAt: new Date().toISOString(),
   });
 
-  return Response.json({ branding: next });
+  await appendAuditLog({
+    action: "branding_update",
+    status: "ok",
+    ip: getClientIp(req),
+    detail: `Updated branding for ${next.appName} (${next.leaderName}).`,
+  });
+  return secureAdminJson({ branding: next });
 };
 
 export const config: Config = {

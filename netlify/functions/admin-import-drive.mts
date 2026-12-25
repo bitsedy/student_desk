@@ -7,9 +7,12 @@ import {
 } from "../../shared/drive.ts";
 import type { ResourceCategory, ResourceItem } from "../../shared/types.ts";
 import {
+  appendAuditLog,
+  getClientIp,
   readCatalog,
+  secureAdminJson,
   unauthorizedResponse,
-  verifyAdminPasskey,
+  verifyAdminRequest,
   writeCatalog,
 } from "./_lib/storage.ts";
 
@@ -39,9 +42,12 @@ function inferCategory(name: string, mimeType: string, fallback: ResourceCategor
 }
 
 export default async (req: Request) => {
-  const auth = verifyAdminPasskey(req);
+  const auth = await verifyAdminRequest(req);
   if (!auth.authorized) {
-    return unauthorizedResponse();
+    return unauthorizedResponse(
+      auth.csrfFailed ? "Cross-origin request blocked." : undefined,
+      auth.csrfFailed ? 403 : 401
+    );
   }
 
   const body = (await req.json()) as {
@@ -164,7 +170,14 @@ export default async (req: Request) => {
   }
 
   const updated = await writeCatalog(catalog);
-  return Response.json({
+  await appendAuditLog({
+    action: "drive_import",
+    status: "ok",
+    ip: getClientIp(req),
+    detail: `Imported ${importedCount} file(s) from Drive folder ${parsed.id} into ${courseId}.`,
+  });
+
+  return secureAdminJson({
     ok: true,
     mode: "api_imported",
     importedCount,

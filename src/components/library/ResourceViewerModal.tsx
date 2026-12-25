@@ -14,6 +14,7 @@ import { toast } from "sonner";
 import type { Course, ResourceItem } from "../../../shared/types";
 import { useApp } from "../../context/AppContext";
 import { cn } from "../../lib/format";
+import { trackEvent } from "../../lib/analytics";
 import {
   sanitizeDownloadFileName,
   sanitizeResourceTitleForCourse,
@@ -150,10 +151,30 @@ export function ResourceViewerModal({
     setActiveSection("document");
     setCopiedLink(false);
     setAiState(INITIAL_AI_STATE);
+    if (resource) {
+      trackEvent({
+        type: resource.category === "watch_out" ? "watch_out_open" : "doc_view",
+        courseId: course?.id || resource.courseId,
+        courseCode: course?.code,
+        resourceId: resource.id,
+        resourceTitle: sanitizeResourceTitleForCourse(resource.title, course),
+        campus: course?.campus || "essikado",
+      });
+    }
   }, [resource?.id]);
 
-  // Query cached AI worked solutions when user switches to Answers tab
+  // Track Answers tab open & query cached AI worked solutions
   useEffect(() => {
+    if (resource && activeSection === "answers") {
+      trackEvent({
+        type: "answers_view",
+        courseId: course?.id || resource.courseId,
+        courseCode: course?.code,
+        resourceId: resource.id,
+        resourceTitle: sanitizeResourceTitleForCourse(resource.title, course),
+        campus: course?.campus || "essikado",
+      });
+    }
     if (
       !resource ||
       activeSection !== "answers" ||
@@ -376,6 +397,16 @@ export function ResourceViewerModal({
             <a
               href={headerDownloadUrl}
               download={headerDownloadFileName}
+              onClick={() =>
+                trackEvent({
+                  type: "doc_download",
+                  courseId: course?.id || resource.courseId,
+                  courseCode: course?.code,
+                  resourceId: resource.id,
+                  resourceTitle: cleanTitle,
+                  campus: course?.campus || "essikado",
+                })
+              }
               className="pressable inline-flex h-11 min-w-[44px] items-center justify-center gap-1.5 rounded-xl bg-[var(--accent)] px-3 text-xs font-semibold text-[var(--accent-fg)] sm:px-3.5"
               aria-label={`Download ${
                 isAnswerDownload ? `${cleanTitle} Answers` : cleanTitle

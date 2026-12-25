@@ -2,9 +2,12 @@ import crypto from "node:crypto";
 import path from "node:path";
 import type { Config } from "@netlify/functions";
 import {
+  appendAuditLog,
+  getClientIp,
   getFilesStore,
+  secureAdminJson,
   unauthorizedResponse,
-  verifyAdminPasskey,
+  verifyAdminRequest,
 } from "./_lib/storage.ts";
 
 const MAX_BYTES = 4 * 1024 * 1024; // 4 MB raw file (~5.3 MB base64 JSON, under 6 MB limit)
@@ -64,7 +67,7 @@ async function extractUpload(req: Request): Promise<ExtractedUpload | Response> 
     try {
       body = (await req.json()) as typeof body;
     } catch {
-      return Response.json({ error: "Invalid JSON upload payload." }, { status: 400 });
+      return secureAdminJson({ error: "Invalid JSON upload payload." }, { status: 400 });
     }
 
     if (!body.fileName || !body.dataBase64) {
@@ -102,7 +105,7 @@ async function extractUpload(req: Request): Promise<ExtractedUpload | Response> 
   const purpose = String(form.get("purpose") || "resource");
 
   if (!file || typeof file !== "object" || !("arrayBuffer" in file)) {
-    return Response.json({ error: "No file uploaded." }, { status: 400 });
+    return secureAdminJson({ error: "No file uploaded." }, { status: 400 });
   }
 
   const uploaded = file as File;
@@ -115,9 +118,12 @@ async function extractUpload(req: Request): Promise<ExtractedUpload | Response> 
 }
 
 export default async (req: Request) => {
-  const auth = verifyAdminPasskey(req);
+  const auth = await verifyAdminRequest(req);
   if (!auth.authorized) {
-    return unauthorizedResponse();
+    return unauthorizedResponse(
+      auth.csrfFailed ? "Cross-origin request blocked." : undefined,
+      auth.csrfFailed ? 403 : 401
+    );
   }
 
   const extracted = await extractUpload(req);
@@ -127,7 +133,7 @@ export default async (req: Request) => {
 
   const byteLength = extracted.buffer.byteLength;
   if (byteLength <= 0) {
-    return Response.json({ error: "Uploaded file is empty." }, { status: 400 });
+    return secureAdminJson({ error: "Uploaded file is empty." }, { status: 400 });
   }
 
   if (byteLength > MAX_BYTES) {
@@ -170,7 +176,14 @@ export default async (req: Request) => {
     },
   });
 
-  return Response.json({
+  await appendAuditLog({
+    action: "file_upload",
+    status: "ok",
+    ip: getClientIp(req),
+    detail: `Uploaded ${extracted.fileName} (${Math.round(byteLength / 1024)} KB, ${extracted.purpose}).`,
+  });
+
+  return secureAdminJson({
     ok: true,
     blobKey,
     url: `/api/files/${blobKey}`,

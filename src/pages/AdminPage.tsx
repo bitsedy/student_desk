@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import {
+  Activity,
   Award,
   Check,
   ExternalLink,
@@ -10,6 +11,7 @@ import {
   Lock,
   Plus,
   Server,
+  ShieldCheck,
   Trash2,
   Upload,
   UserRound,
@@ -30,7 +32,6 @@ import { useApp } from "../context/AppContext";
 import { cn } from "../lib/format";
 import { fileToBase64 } from "../lib/files";
 import { LogoLoader } from "../components/common/BrandMark";
-import { loadSessionPasskey, saveSessionPasskey } from "../lib/storage";
 import {
   LeaderAttributionCard,
   LeaderInitiativePill,
@@ -39,9 +40,47 @@ import { SelectField } from "../components/ui/SelectField";
 
 interface VerifyStatus {
   usingDefaultPasskey: boolean;
+  prodFailClosed?: boolean;
+  expiresAt?: string;
   driveApiConfigured: boolean;
   vapidConfigured: boolean;
   geminiConfigured?: boolean;
+}
+
+interface AdminAnalyticsPayload {
+  analytics: {
+    updatedAt: string | null;
+    totals: Record<string, number>;
+    uniqueVisitors14d: number;
+    daily: Array<{
+      date: string;
+      views: number;
+      docs: number;
+      downloads: number;
+      answers: number;
+      watchOut: number;
+      uniqueSessions: number;
+    }>;
+    topCourses: Array<{ id: string; code: string; count: number }>;
+    topResources: Array<{ id: string; title: string; courseCode?: string; count: number }>;
+    recent: Array<{ at: string; type: string; label: string; campus?: string }>;
+  };
+  auditLogs: Array<{
+    id: string;
+    at: string;
+    action: string;
+    status: "ok" | "denied" | "rate_limited";
+    ip: string;
+    detail: string;
+  }>;
+  security: {
+    httpOnlyCookieSession: boolean;
+    bruteForceLockout: boolean;
+    csrfOriginCheck: boolean;
+    prodFailClosed: boolean;
+    usingDefaultPasskey: boolean;
+    sessionExpiresAt: string | null;
+  };
 }
 
 const ACCENTS: Array<{ key: AccentKey; label: string; swatch: string }> = [
@@ -55,14 +94,15 @@ const ACCENTS: Array<{ key: AccentKey; label: string; swatch: string }> = [
 export function AdminPage() {
   const { catalog, branding, setCatalogDirect, setBrandingDirect } = useApp();
 
-  const [passkey, setPasskey] = useState(() => loadSessionPasskey());
   const [passInput, setPassInput] = useState("");
   const [unlocked, setUnlocked] = useState(false);
+  const [checkingSession, setCheckingSession] = useState(true);
   const [status, setStatus] = useState<VerifyStatus | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [analyticsData, setAnalyticsData] = useState<AdminAnalyticsPayload | null>(null);
 
   const [tab, setTab] = useState<
-    "submissions" | "courses" | "materials" | "branding" | "system"
+    "submissions" | "analytics" | "courses" | "materials" | "branding" | "system"
   >("submissions");
   const [feedback, setFeedback] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -130,39 +170,10 @@ export function AdminPage() {
     else toast.success(msg);
   };
 
-  const verifyKey = async (keyToVerify: string) => {
-    setBusy(true);
-    setAuthError(null);
-    try {
-      const res = await fetch("/api/admin/verify", {
-        method: "POST",
-        headers: { "x-admin-passkey": keyToVerify },
-      });
-      if (!res.ok) {
-        setAuthError("Invalid admin passkey.");
-        setUnlocked(false);
-        saveSessionPasskey("");
-        return;
-      }
-      const data = (await res.json()) as VerifyStatus;
-      setPasskey(keyToVerify);
-      saveSessionPasskey(keyToVerify);
-      setStatus(data);
-      setUnlocked(true);
-      void loadSubmissions(keyToVerify);
-    } catch {
-      setAuthError("Could not reach admin verification endpoint.");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const loadSubmissions = async (keyOverride?: string) => {
-    const activeKey = keyOverride || passkey;
-    if (!activeKey) return;
+  const loadSubmissions = async () => {
     try {
       const res = await fetch("/api/admin/contributions", {
-        headers: { "x-admin-passkey": activeKey },
+        credentials: "same-origin",
       });
       if (res.ok) {
         const data = (await res.json()) as {
@@ -175,9 +186,66 @@ export function AdminPage() {
     }
   };
 
+  const loadAnalytics = async () => {
+    try {
+      const res = await fetch("/api/admin/analytics", {
+        credentials: "same-origin",
+      });
+      if (res.ok) {
+        const data = (await res.json()) as AdminAnalyticsPayload;
+        setAnalyticsData(data);
+      }
+    } catch {
+      // Ignore transient error
+    }
+  };
+
+  const verifyKey = async (keyToVerify: string) => {
+    setBusy(true);
+    setAuthError(null);
+    try {
+      const res = await fetch("/api/admin/verify", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "x-admin-passkey": keyToVerify },
+      });
+      if (!res.ok) {
+        const err = (await res.json().catch(() => ({}))) as { error?: string };
+        setAuthError(err.error || "Invalid admin passkey.");
+        setUnlocked(false);
+        return;
+      }
+      const data = (await res.json()) as VerifyStatus;
+      setPassInput("");
+      setStatus(data);
+      setUnlocked(true);
+      void loadSubmissions();
+      void loadAnalytics();
+    } catch {
+      setAuthError("Could not reach admin verification endpoint.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleLockAdmin = async () => {
+    try {
+      await fetch("/api/admin/logout", {
+        method: "POST",
+        credentials: "same-origin",
+      });
+    } catch {
+      // Ignore network error on logout
+    }
+    setUnlocked(false);
+    setPassInput("");
+    setStatus(null);
+    setAnalyticsData(null);
+    setSubmissions([]);
+  };
+
   const adminHeaders = {
     "Content-Type": "application/json",
-    "x-admin-passkey": passkey,
   };
 
   const handleModerateSubmission = async (
@@ -214,10 +282,26 @@ export function AdminPage() {
   };
 
   useEffect(() => {
-    if (passkey && !unlocked) {
-      void verifyKey(passkey);
-    }
-  }, [passkey, unlocked]);
+    let active = true;
+    fetch("/api/admin/verify", { method: "GET", credentials: "same-origin" })
+      .then(async (res) => {
+        if (!active || !res.ok) return;
+        const data = (await res.json()) as VerifyStatus;
+        setStatus(data);
+        setUnlocked(true);
+        void loadSubmissions();
+        void loadAnalytics();
+      })
+      .catch(() => {
+        // Not logged in
+      })
+      .finally(() => {
+        if (active) setCheckingSession(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleCreateCourse = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -268,7 +352,7 @@ export function AdminPage() {
         `/api/admin/courses?id=${encodeURIComponent(id)}`,
         {
           method: "DELETE",
-          headers: { "x-admin-passkey": passkey },
+          credentials: "same-origin",
         }
       );
       const data = (await res.json()) as { catalog?: CatalogData };
@@ -519,7 +603,7 @@ export function AdminPage() {
         `/api/admin/resources?id=${encodeURIComponent(id)}`,
         {
           method: "DELETE",
-          headers: { "x-admin-passkey": passkey },
+          credentials: "same-origin",
         }
       );
       const data = (await res.json()) as { catalog?: CatalogData };
@@ -634,12 +718,21 @@ export function AdminPage() {
           </button>
         </form>
 
-        <p className="mt-4 text-xs leading-relaxed text-[var(--muted)]">
-          Local starter passkey when <code>ADMIN_PASSKEY</code> env var is unset:{" "}
-          <code className="rounded bg-[var(--surface-2)] px-1.5 py-0.5 text-[var(--text)]">
-            student-desk-admin
-          </code>
+        {import.meta.env.DEV && (
+          <p className="mt-4 text-xs leading-relaxed text-[var(--muted)]">
+            Local dev passkey when <code>ADMIN_PASSKEY</code> env var is unset:{" "}
+            <code className="rounded bg-[var(--surface-2)] px-1.5 py-0.5 text-[var(--text)]">
+              student-desk-admin
+            </code>
+          </p>
+        )}
+        <p className="mt-3 flex items-center gap-1.5 text-[11px] text-[var(--muted)]">
+          <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
+          Protected by HMAC HttpOnly cookie session, brute-force lockout &amp; audit logs.
         </p>
+        {checkingSession && (
+          <p className="mt-2 text-[11px] text-[var(--muted)]">Checking active session...</p>
+        )}
       </div>
     );
   }
@@ -666,11 +759,7 @@ export function AdminPage() {
         </div>
         <button
           type="button"
-          onClick={() => {
-            saveSessionPasskey("");
-            setPasskey("");
-            setUnlocked(false);
-          }}
+          onClick={() => void handleLockAdmin()}
           className="pressable min-h-[44px] rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 text-xs font-semibold text-[var(--muted)] hover:border-[var(--accent)] hover:text-[var(--text)]"
         >
           Lock Admin
@@ -692,7 +781,7 @@ export function AdminPage() {
       )}
 
       {/* Clean Admin Tabs */}
-      <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-1 sm:grid-cols-5">
+      <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-1 sm:grid-cols-6">
         {[
           {
             key: "submissions",
@@ -700,6 +789,7 @@ export function AdminPage() {
               submissions.filter((s) => s.status === "pending").length
             })`,
           },
+          { key: "analytics", label: "Analytics & Logs" },
           { key: "materials", label: "Upload & Files" },
           { key: "courses", label: "Courses & Drive" },
           { key: "branding", label: "Leader Branding" },
@@ -708,7 +798,10 @@ export function AdminPage() {
           <button
             key={t.key}
             type="button"
-            onClick={() => setTab(t.key as typeof tab)}
+            onClick={() => {
+              setTab(t.key as typeof tab);
+              if (t.key === "analytics") void loadAnalytics();
+            }}
             className={cn(
               "pressable min-h-[44px] rounded-xl px-2 text-xs font-semibold",
               tab === t.key
@@ -720,6 +813,206 @@ export function AdminPage() {
           </button>
         ))}
       </div>
+
+      {/* TAB: USAGE ANALYTICS & SECURITY AUDIT LOGS */}
+      {tab === "analytics" && (
+        <div className="space-y-5">
+          <section className="space-y-4 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0">
+                <h2 className="flex items-center gap-2 text-base font-bold text-[var(--text)]">
+                  <Activity className="h-4.5 w-4.5 shrink-0 text-[var(--accent)]" />
+                  Usage Analytics (SRID Essikado)
+                </h2>
+                <p className="text-xs text-[var(--muted)]">
+                  Privacy-safe anonymous metrics — no student logins or PII stored.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => void loadAnalytics()}
+                className="pressable min-h-[40px] rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3.5 text-xs font-semibold text-[var(--text)] hover:border-[var(--accent)]"
+              >
+                Refresh Analytics
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
+              {[
+                { label: "Page Views", val: analyticsData?.analytics.totals.page_view || 0 },
+                { label: "Visitors (14d)", val: analyticsData?.analytics.uniqueVisitors14d || 0 },
+                { label: "Doc Opens", val: analyticsData?.analytics.totals.doc_view || 0 },
+                { label: "Downloads", val: analyticsData?.analytics.totals.doc_download || 0 },
+                { label: "Answers Views", val: analyticsData?.analytics.totals.answers_view || 0 },
+                { label: "Watch Out Opens", val: analyticsData?.analytics.totals.watch_out_open || 0 },
+              ].map((kpi) => (
+                <div
+                  key={kpi.label}
+                  className="rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-3"
+                >
+                  <p className="text-[11px] font-medium text-[var(--muted)]">{kpi.label}</p>
+                  <p className="tabular-nums mt-1 text-xl font-extrabold text-[var(--text)]">
+                    {kpi.val.toLocaleString()}
+                  </p>
+                </div>
+              ))}
+            </div>
+
+            {/* 7-Day Activity Bar Chart */}
+            <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-4">
+              <p className="text-xs font-bold text-[var(--text)]">Last 7 Days Activity</p>
+              {!analyticsData?.analytics.daily.length ? (
+                <p className="mt-2 text-xs text-[var(--muted)]">
+                  Activity will appear here as students browse SRID courses and papers.
+                </p>
+              ) : (
+                <div className="mt-3 grid grid-cols-7 gap-2 items-end h-32">
+                  {analyticsData.analytics.daily.map((d) => {
+                    const maxViews = Math.max(
+                      1,
+                      ...analyticsData.analytics.daily.map(
+                        (x) => x.views + x.docs + x.downloads
+                      )
+                    );
+                    const total = d.views + d.docs + d.downloads;
+                    const pct = Math.max(6, Math.round((total / maxViews) * 100));
+                    return (
+                      <div key={d.date} className="flex flex-col items-center gap-1.5 h-full justify-end">
+                        <span className="tabular-nums text-[10px] font-semibold text-[var(--muted)]">
+                          {total}
+                        </span>
+                        <div
+                          className="w-full max-w-[28px] rounded-t-lg bg-[var(--accent)] transition-all"
+                          style={{ height: `${pct}%` }}
+                          title={`${d.date}: ${d.views} views, ${d.docs} docs, ${d.downloads} downloads, ${d.uniqueSessions} visitors`}
+                        />
+                        <span className="text-[10px] text-[var(--muted)]">
+                          {d.date.slice(5)}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Top Courses & Papers */}
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-4">
+                <p className="text-xs font-bold text-[var(--text)]">Top SRID Courses</p>
+                {!analyticsData?.analytics.topCourses.length ? (
+                  <p className="mt-2 text-xs text-[var(--muted)]">No course opens yet.</p>
+                ) : (
+                  <div className="mt-2 space-y-1.5 text-xs">
+                    {analyticsData.analytics.topCourses.map((c) => (
+                      <div
+                        key={c.id}
+                        className="flex items-center justify-between gap-2 rounded-lg bg-[var(--surface)] px-2.5 py-1.5"
+                      >
+                        <span className="truncate font-semibold text-[var(--text)]">
+                          {c.code}
+                        </span>
+                        <span className="tabular-nums font-bold text-[var(--accent)]">
+                          {c.count}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-4">
+                <p className="text-xs font-bold text-[var(--text)]">Top Papers &amp; Docs</p>
+                {!analyticsData?.analytics.topResources.length ? (
+                  <p className="mt-2 text-xs text-[var(--muted)]">No document opens yet.</p>
+                ) : (
+                  <div className="mt-2 space-y-1.5 text-xs">
+                    {analyticsData.analytics.topResources.map((r) => (
+                      <div
+                        key={r.id}
+                        className="flex items-center justify-between gap-2 rounded-lg bg-[var(--surface)] px-2.5 py-1.5"
+                      >
+                        <span className="truncate text-[var(--text)]">
+                          {r.courseCode ? `${r.courseCode} · ` : ""}
+                          {r.title}
+                        </span>
+                        <span className="tabular-nums shrink-0 font-bold text-[var(--accent)]">
+                          {r.count}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </section>
+
+          {/* Security & Admin Audit Logs */}
+          <section className="space-y-3 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="flex items-center gap-2 text-base font-bold text-[var(--text)]">
+                <ShieldCheck className="h-4.5 w-4.5 shrink-0 text-[var(--accent)]" />
+                Security &amp; Admin Audit Logs
+              </h2>
+              <span className="text-[11px] text-[var(--muted)]">
+                Latest {analyticsData?.auditLogs.length || 0} events
+              </span>
+            </div>
+
+            {!analyticsData?.auditLogs.length ? (
+              <p className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface-2)] p-5 text-center text-xs text-[var(--muted)]">
+                No audit events logged yet.
+              </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[560px] text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-[var(--border)] text-[11px] text-[var(--muted)]">
+                      <th className="py-2 pr-3 font-semibold">Time</th>
+                      <th className="py-2 pr-3 font-semibold">Action</th>
+                      <th className="py-2 pr-3 font-semibold">Status</th>
+                      <th className="py-2 pr-3 font-semibold">IP</th>
+                      <th className="py-2 font-semibold">Detail</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--border)]">
+                    {analyticsData.auditLogs.map((log) => (
+                      <tr key={log.id}>
+                        <td className="tabular-nums py-2 pr-3 whitespace-nowrap text-[var(--muted)]">
+                          {new Date(log.at).toLocaleString()}
+                        </td>
+                        <td className="py-2 pr-3 font-mono text-[11px] font-semibold text-[var(--text)]">
+                          {log.action}
+                        </td>
+                        <td className="py-2 pr-3">
+                          <span
+                            className={cn(
+                              "rounded-full px-2 py-0.5 text-[10px] font-bold uppercase",
+                              log.status === "ok"
+                                ? "bg-[var(--success-soft)] text-[var(--success-text)]"
+                                : log.status === "rate_limited"
+                                ? "bg-[var(--warning-soft)] text-[var(--warning-text)]"
+                                : "bg-[var(--danger-soft)] text-[var(--danger-text)]"
+                            )}
+                          >
+                            {log.status}
+                          </span>
+                        </td>
+                        <td className="tabular-nums py-2 pr-3 font-mono text-[11px] text-[var(--muted)]">
+                          {log.ip}
+                        </td>
+                        <td className="py-2 text-[var(--text)] [overflow-wrap:anywhere]">
+                          {log.detail}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        </div>
+      )}
 
       {/* TAB 0: ADMIN MODERATION FOR VISITOR CONTRIBUTIONS */}
       {tab === "submissions" && (
@@ -1560,6 +1853,18 @@ export function AdminPage() {
                   ? "Active (1-tap Answers enabled)"
                   : "Add GEMINI_API_KEY in Netlify to enable"}
               </span>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3.5 py-2.5">
+              <span>Session Auth (HMAC-SHA256 HttpOnly Cookie)</span>
+              <span className="font-semibold text-[var(--success-text)]">Active (2h TTL)</span>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3.5 py-2.5">
+              <span>Brute-Force Rate Limit &amp; Lockout</span>
+              <span className="font-semibold text-[var(--success-text)]">Active (5 tries / 15m)</span>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3.5 py-2.5">
+              <span>CSRF Origin Check &amp; Fail-Closed Prod Auth</span>
+              <span className="font-semibold text-[var(--success-text)]">Active</span>
             </div>
           </div>
 
