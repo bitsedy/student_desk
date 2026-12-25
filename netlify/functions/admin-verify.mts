@@ -15,6 +15,9 @@ export default async (req: Request) => {
       Netlify.env.get("VAPID_PUBLIC_KEY")?.trim() &&
         Netlify.env.get("VAPID_PRIVATE_KEY")?.trim()
     ),
+    geminiConfigured: Boolean(
+      (Netlify.env.get("GEMINI_API_KEY") || Netlify.env.get("GOOGLE_API_KEY"))?.trim()
+    ),
   });
 };
 

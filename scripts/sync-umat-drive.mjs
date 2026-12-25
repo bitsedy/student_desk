@@ -47,6 +47,10 @@ const PREFIX_LIST = [
   "EC",
   "LA",
   "GN",
+  "CV",
+  "DS",
+  "RA",
+  "PM",
 ];
 
 // All department/campus code tokens that must never leak into another course's title/fileName
@@ -79,6 +83,10 @@ const TWO_LETTER_CODES = [
   "EC",
   "LA",
   "GN",
+  "CV",
+  "DS",
+  "RA",
+  "PM",
 ];
 
 const TWO_LETTER_ALT = TWO_LETTER_CODES.join("|");
@@ -375,6 +383,14 @@ function stripAllCourseCodes(input, keepCourseNum) {
     return match;
   });
 
+  // Strip concatenated multi-department prefixes with no separators
+  // (e.g. "GMGLESMCELCE", "ELMCCEMA", "Elmccema", "Esgl")
+  const concatCodeRe = new RegExp(
+    `(?:^|[^A-Za-z])(?:${TWO_LETTER_ALT}|MCEL|SRID|UEP){2,}(?=[^A-Za-z]|$)`,
+    "gi"
+  );
+  s = s.replace(concatCodeRe, " ");
+
   // Strip case-insensitive prefix+number patterns like "ce363", "el_151", "gn-158"
   s = s.replace(
     new RegExp(
@@ -389,6 +405,9 @@ function stripAllCourseCodes(input, keepCourseNum) {
 
   // Strip standalone 2-letter department codes (case-sensitive to protect words like "is", "in")
   s = s.replace(new RegExp(`(?:^|[^A-Za-z])(?:${TWO_LETTER_ALT})(?=[^A-Za-z]|$)`, "g"), " ");
+
+  // Also strip mixed-case CV / DS prefixes like "Cv" or "Ds"
+  s = s.replace(/(?:^|[^A-Za-z])(?:Cv|Ds)(?=[^A-Za-z]|$)/g, " ");
 
   // Strip lowercase 2-letter codes only when directly in punctuation-delimited code position (e.g. "ce," or "_el_")
   s = s.replace(
@@ -519,6 +538,33 @@ function inferEssikadoProgramsFromKeywords(title) {
   ) {
     set.add("GEN");
   } else if (
+    lower.includes("civil") ||
+    lower.includes("structures") ||
+    lower.includes("structural analysis") ||
+    lower.includes("concrete")
+  ) {
+    set.add("CV");
+  } else if (
+    lower.includes("data science") ||
+    lower.includes("big data") ||
+    lower.includes("cloud computing") ||
+    lower.includes("r programming") ||
+    lower.includes("analytics")
+  ) {
+    set.add("DS");
+  } else if (lower.includes("railway") || lower.includes("permanent way") || lower.includes("rolling stock")) {
+    set.add("RA");
+  } else if (lower.includes("plant maintenance") || lower.includes("maintenance engineering")) {
+    set.add("PM");
+  } else if (lower.includes("logistics") || lower.includes("supply chain") || lower.includes("transport planning")) {
+    set.add("LT");
+  } else if (lower.includes("cyber") || lower.includes("forensics") || lower.includes("cryptograph")) {
+    set.add("CY");
+  } else if (lower.includes("information systems") || lower.includes("enterprise system")) {
+    set.add("IS");
+  } else if (lower.includes("economics")) {
+    set.add("EC");
+  } else if (
     lower.includes("strength of materials") ||
     lower.includes("fluid") ||
     lower.includes("thermo") ||
@@ -544,8 +590,7 @@ function inferEssikadoProgramsFromKeywords(title) {
     lower.includes("computer") ||
     lower.includes("data structure") ||
     lower.includes("database") ||
-    lower.includes("artificial intelligence") ||
-    lower.includes("data science")
+    lower.includes("artificial intelligence")
   ) {
     set.add("CE");
   } else if (
@@ -897,7 +942,7 @@ function buildCatalog(crawled) {
     );
 
   return {
-    catalogVersion: 4,
+    catalogVersion: 5,
     rootDriveFolderUrl: ROOT_FOLDER_URL,
     courses,
     resources,

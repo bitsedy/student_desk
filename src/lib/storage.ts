@@ -93,7 +93,7 @@ export function loadCachedCatalog(): CatalogData {
     if (
       Array.isArray(parsed.courses) &&
       Array.isArray(parsed.resources) &&
-      (parsed.catalogVersion || 1) >= 4
+      (parsed.catalogVersion || 1) >= 5
     ) {
       return parsed;
     }

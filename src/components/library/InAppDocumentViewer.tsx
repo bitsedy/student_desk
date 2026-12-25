@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import * as pdfjsLib from "pdfjs-dist";
-import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
+import * as pdfjsLib from "pdfjs-dist/legacy/build/pdf.mjs";
+import pdfWorkerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
 import {
   AlertCircle,
   Download,
+  Monitor,
   UploadCloud,
   ZoomIn,
   ZoomOut,
@@ -94,6 +95,12 @@ export function InAppDocumentViewer({
   const { openContributeModal } = useApp();
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const previewUrl = resource.previewUrl || "";
+  const driveEmbedUrl = resource.driveFileId
+    ? `https://drive.google.com/file/d/${resource.driveFileId}/preview`
+    : "";
+  const fallbackEmbedUrl = driveEmbedUrl || previewUrl;
+  const canToggleEmbed = Boolean(driveEmbedUrl);
+
   const isImage =
     resource.mimeType?.startsWith("image/") ||
     /\.(png|jpe?g|webp)$/i.test(resource.fileName || previewUrl);
@@ -102,6 +109,8 @@ export function InAppDocumentViewer({
     /\.(txt|md|csv)$/i.test(resource.fileName || previewUrl) ||
     previewUrl.includes("kind=text");
 
+  const [renderMode, setRenderMode] = useState<"canvas" | "embed">("canvas");
+  const [embedLoading, setEmbedLoading] = useState(true);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [textBody, setTextBody] = useState<string | null>(null);
@@ -111,6 +120,11 @@ export function InAppDocumentViewer({
   const [containerWidth, setContainerWidth] = useState(() =>
     typeof window !== "undefined" ? Math.min(window.innerWidth, 860) : 360
   );
+
+  useEffect(() => {
+    setRenderMode(previewUrl ? "canvas" : driveEmbedUrl ? "embed" : "canvas");
+    setEmbedLoading(true);
+  }, [resource.id, previewUrl, driveEmbedUrl]);
 
   useEffect(() => {
     const el = viewportRef.current;
@@ -133,7 +147,18 @@ export function InAppDocumentViewer({
     setRenderedPages(PAGE_BATCH);
     setZoom(1);
 
+    if (renderMode === "embed") {
+      setLoading(false);
+      setEmbedLoading(true);
+      return;
+    }
+
     if (!previewUrl) {
+      if (driveEmbedUrl) {
+        setRenderMode("embed");
+        setLoading(false);
+        return;
+      }
       setLoading(false);
       setErrorMsg("No file is attached to this entry yet.");
       return;
@@ -147,6 +172,18 @@ export function InAppDocumentViewer({
     const controller = new AbortController();
     setLoading(true);
 
+    const switchToEmbedOrError = (msg: string) => {
+      if (controller.signal.aborted) return;
+      if (fallbackEmbedUrl) {
+        setRenderMode("embed");
+        setEmbedLoading(true);
+        setLoading(false);
+        return;
+      }
+      setErrorMsg(msg);
+      setLoading(false);
+    };
+
     async function load() {
       try {
         const res = await fetch(previewUrl, { signal: controller.signal });
@@ -158,10 +195,7 @@ export function InAppDocumentViewer({
           } catch {
             // Keep generic error
           }
-          if (!controller.signal.aborted) {
-            setErrorMsg(detail);
-            setLoading(false);
-          }
+          switchToEmbedOrError(detail);
           return;
         }
 
@@ -175,7 +209,16 @@ export function InAppDocumentViewer({
         }
 
         const buf = await res.arrayBuffer();
-        const task = pdfjsLib.getDocument({ data: new Uint8Array(buf) });
+        const bytes = new Uint8Array(buf);
+        const head = new TextDecoder("latin1").decode(bytes.slice(0, 8));
+        if (!head.startsWith("%PDF-")) {
+          switchToEmbedOrError(
+            "This file format will open in compatibility view."
+          );
+          return;
+        }
+
+        const task = pdfjsLib.getDocument({ data: bytes });
         const doc = await task.promise;
         if (!controller.signal.aborted) {
           setPdfDoc(doc);
@@ -187,8 +230,7 @@ export function InAppDocumentViewer({
           err instanceof Error && /password/i.test(err.message)
             ? "This document is password-protected."
             : "Could not render this document inside the viewer.";
-        setErrorMsg(msg);
-        setLoading(false);
+        switchToEmbedOrError(msg);
       }
     }
 
@@ -197,7 +239,44 @@ export function InAppDocumentViewer({
     return () => {
       controller.abort();
     };
-  }, [previewUrl, isImage, isText]);
+  }, [previewUrl, driveEmbedUrl, fallbackEmbedUrl, isImage, isText, renderMode]);
+
+  if (renderMode === "embed" && fallbackEmbedUrl) {
+    return (
+      <div className="flex h-full min-h-[320px] min-w-0 flex-col">
+        <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs sm:px-4">
+          <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--muted)]">
+            <Monitor className="h-3.5 w-3.5 text-[var(--accent)]" />
+            Compat View (In-App)
+          </span>
+          {previewUrl && (
+            <button
+              type="button"
+              onClick={() => setRenderMode("canvas")}
+              className="pressable inline-flex min-h-[36px] items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 text-[11px] font-semibold text-[var(--text)] hover:border-[var(--accent)]"
+            >
+              Standard View
+            </button>
+          )}
+        </div>
+
+        <div className="relative min-h-0 flex-1 bg-white">
+          {embedLoading && (
+            <div className="absolute inset-0 z-10 flex items-center justify-center bg-[var(--surface-2)]/95 p-6">
+              <LogoLoader size="lg" label="Opening document inside AskOliver" />
+            </div>
+          )}
+          <iframe
+            src={fallbackEmbedUrl}
+            title={resource.title}
+            allow="autoplay"
+            onLoad={() => setEmbedLoading(false)}
+            className="h-full w-full border-0 bg-white"
+          />
+        </div>
+      </div>
+    );
+  }
 
   if (loading) {
     return (
@@ -217,8 +296,8 @@ export function InAppDocumentViewer({
           {errorMsg}
         </p>
         <p className="mt-1 max-w-md text-xs text-[var(--muted)]">
-          Everything stays inside AskOliver—never redirected out. If
-          you have an unlocked copy, submit it below for admin review.
+          Everything stays inside AskOliver—never redirected out. If you have an
+          unlocked copy, submit it below for admin review.
         </p>
         <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
           <button
@@ -284,12 +363,22 @@ export function InAppDocumentViewer({
 
   return (
     <div className="flex h-full min-w-0 flex-col">
-      {/* Fit-Width & Zoom Toolbar */}
-      <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs sm:px-4">
+      {/* Fit-Width, Zoom & Compat View Toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs sm:px-4">
         <span className="tabular-nums font-semibold text-[var(--muted)]">
           {pluralize(pageCount, "page")}
         </span>
         <div className="flex items-center gap-1.5">
+          {canToggleEmbed && (
+            <button
+              type="button"
+              onClick={() => setRenderMode("embed")}
+              className="pressable inline-flex min-h-[40px] items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-2.5 text-[11px] font-semibold text-[var(--text)] hover:border-[var(--accent)]"
+              title="Switch to in-app compatibility viewer"
+            >
+              Compat View
+            </button>
+          )}
           <button
             type="button"
             onClick={() =>

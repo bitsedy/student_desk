@@ -41,6 +41,7 @@ interface VerifyStatus {
   usingDefaultPasskey: boolean;
   driveApiConfigured: boolean;
   vapidConfigured: boolean;
+  geminiConfigured?: boolean;
 }
 
 const ACCENTS: Array<{ key: AccentKey; label: string; swatch: string }> = [
@@ -1548,6 +1549,16 @@ export function AdminPage() {
                 {status?.vapidConfigured
                   ? "Configured"
                   : "Pending VAPID env vars on Netlify"}
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3.5 py-2.5">
+              <span>
+                AI Worked Solutions (<code>GEMINI_API_KEY</code>)
+              </span>
+              <span className="font-semibold">
+                {status?.geminiConfigured
+                  ? "Active (1-tap Answers enabled)"
+                  : "Add GEMINI_API_KEY in Netlify to enable"}
               </span>
             </div>
           </div>

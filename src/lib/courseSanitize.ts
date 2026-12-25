@@ -31,6 +31,8 @@ const DEPT_CODES = [
   "GN",
   "CV",
   "DS",
+  "RA",
+  "PM",
 ] as const;
 
 const DEPT_ALT = DEPT_CODES.join("|");

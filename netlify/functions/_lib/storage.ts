@@ -62,7 +62,7 @@ export async function readCatalog(): Promise<CatalogData> {
     !data ||
     !Array.isArray(data.courses) ||
     !Array.isArray(data.resources) ||
-    (data.catalogVersion || 1) < 4
+    (data.catalogVersion || 1) < 5
   ) {
     return structuredClone(getSeededUmatCatalog());
   }
@@ -73,7 +73,7 @@ export async function writeCatalog(catalog: CatalogData): Promise<CatalogData> {
   const seed = getSeededUmatCatalog();
   const next: CatalogData = {
     ...catalog,
-    catalogVersion: 4,
+    catalogVersion: 5,
     rootDriveFolderUrl: catalog.rootDriveFolderUrl || seed.rootDriveFolderUrl,
     updatedAt: new Date().toISOString(),
   };

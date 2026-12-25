@@ -50,14 +50,46 @@ export default async (req: Request, context: Context) => {
 
   const upstreamUrl = resolveUpstreamUrl(driveId, kind);
 
-  let upstreamRes: Response;
-  try {
-    upstreamRes = await fetch(upstreamUrl, {
+  async function tryFetchPdfBytes(urlToFetch: string): Promise<{
+    ok: boolean;
+    status: number;
+    ct: string;
+    data?: ArrayBuffer;
+  }> {
+    const r = await fetch(urlToFetch, {
       redirect: "follow",
       headers: {
-        "User-Agent": "Mozilla/5.0 (compatible; StudentGuideDesk/3.0)",
+        "User-Agent": "Mozilla/5.0 (compatible; StudentGuideDesk/5.0)",
       },
     });
+    const ct = (r.headers.get("content-type") || "").toLowerCase();
+    if (!r.ok || ct.includes("text/html")) {
+      return { ok: false, status: r.status, ct };
+    }
+    const buf = await r.arrayBuffer();
+    if (buf.byteLength === 0) {
+      return { ok: false, status: 422, ct };
+    }
+    const head = new TextDecoder("latin1").decode(buf.slice(0, 256));
+    if (/^\s*<!doctype\s+html/i.test(head) || head.includes("<html")) {
+      return { ok: false, status: 403, ct };
+    }
+    return { ok: true, status: 200, ct, data: buf };
+  }
+
+  let fetched: { ok: boolean; status: number; ct: string; data?: ArrayBuffer };
+  try {
+    fetched = await tryFetchPdfBytes(upstreamUrl);
+    if (!fetched.ok && kind === "doc") {
+      const fallbackUrl = `https://drive.usercontent.google.com/download?id=${driveId}&export=download&confirm=t`;
+      const fb = await tryFetchPdfBytes(fallbackUrl);
+      if (fb.ok && fb.data) {
+        const fbHead = new TextDecoder("latin1").decode(fb.data.slice(0, 8));
+        if (fbHead.startsWith("%PDF-")) {
+          fetched = fb;
+        }
+      }
+    }
   } catch {
     return Response.json(
       { error: "Unable to reach document store right now." },
@@ -65,34 +97,18 @@ export default async (req: Request, context: Context) => {
     );
   }
 
-  const upstreamCt = (upstreamRes.headers.get("content-type") || "").toLowerCase();
-
-  if (!upstreamRes.ok || upstreamCt.includes("text/html")) {
+  if (!fetched.ok || !fetched.data) {
     return Response.json(
       {
         error:
           "This document is protected or unavailable. Contribute a clean unlocked copy via the Contribute button.",
       },
-      { status: upstreamRes.status === 403 ? 403 : 422 }
+      { status: fetched.status === 403 ? 403 : 422 }
     );
   }
 
-  const data = await upstreamRes.arrayBuffer();
-  if (data.byteLength === 0) {
-    return Response.json({ error: "Document returned empty bytes." }, { status: 422 });
-  }
-
-  // Guard against Google Sign-In / access HTML slips even without text/html header
-  const headSlice = new TextDecoder("latin1").decode(data.slice(0, 256));
-  if (/^\s*<!doctype\s+html/i.test(headSlice) || headSlice.includes("<html")) {
-    return Response.json(
-      {
-        error:
-          "This file requires access permissions and cannot be displayed cleanly.",
-      },
-      { status: 403 }
-    );
-  }
+  const upstreamCt = fetched.ct;
+  const data = fetched.data;
 
   let outCt = "application/pdf";
   let ext = ".pdf";
